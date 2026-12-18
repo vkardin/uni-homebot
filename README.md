@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src=".github/assets/project-banner.svg" alt="UNI by vkardin" width="100%">
+<img src=".github/assets/banner-ru.png" alt="UNI: Домашний сервер отвечает в Telegram" width="100%">
 
 **Ваш домашний сервер в Telegram.** Приложения, мониторинг, новости и ремонт сервера: в чате и в красивом мини-приложении.
 
