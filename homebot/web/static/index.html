@@ -1,21 +1,19 @@
 <!doctype html>
-<html data-family-app="uni-homebot" lang="ru">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0f1114">
+<meta name="theme-color" content="#14234f">
 <title>UNI</title>
 <link rel="stylesheet" href="/static/style.css?v=__V__">
-<script src="/static/family-ui.js"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="/static/family-ui.css">
 </head>
 <body>
 <header class="top">
-  <div class="logo" id="title">UNI</div>
+  <h1 class="logo" id="title">UNI</h1>
   <div class="host" id="host"></div>
-  <button class="icon bell" id="bell" title="Уведомления" aria-label="Уведомления" hidden>🔔<i id="bell-n" hidden></i></button>
-  <button class="icon" id="reload" title="Обновить" aria-label="Обновить">⟳</button>
+  <button class="icon bell" id="bell" title="Уведомления" aria-label="Уведомления" hidden><i id="bell-n" hidden></i></button>
+  <button class="icon" id="reload" title="Обновить" aria-label="Обновить"></button>
 </header>
 <main id="view" aria-live="polite"></main>
 <nav class="tabs" id="tabs"></nav>

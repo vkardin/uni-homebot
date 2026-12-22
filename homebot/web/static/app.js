@@ -1,7 +1,14 @@
 /* UNI — веб-панель (Telegram Mini App). Без сборки и зависимостей; всё содержимое вставляется как текст (textContent). */
 "use strict";
 const tg = window.Telegram && window.Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("secondary_bg_color"); tg.setBackgroundColor("secondary_bg_color"); } catch (e) {} }
+function paint() {
+  const light = tg && tg.initData ? tg.colorScheme === "light" : matchMedia("(prefers-color-scheme: light)").matches;
+  document.documentElement.dataset.scheme = light ? "light" : "dark";
+  const bg = light ? "#f4f7ff" : "#14234f";
+  if (tg) try { tg.setHeaderColor(bg); tg.setBackgroundColor(bg); if (tg.setBottomBarColor) tg.setBottomBarColor(bg); } catch (e) {}
+}
+paint();
+if (tg) { tg.ready(); tg.expand(); tg.onEvent && tg.onEvent("themeChanged", paint); }
 
 // ---------------------------------------------------------------- утилиты
 // null/false/undefined никогда не должны превращаться в текст «null» на странице (так было у пустых блоков)
@@ -42,10 +49,15 @@ const ICONS = {
   user: [["circle", { cx: 12, cy: 8, r: 4 }], ["path", { d: "M4 21a8 8 0 0 1 16 0" }]],
   chev: [["path", { d: "M9 6l6 6-6 6" }]],
   back: [["path", { d: "M15 6l-6 6 6 6" }]],
+  reload: [["path", { d: "M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.4M20 4.5v4.9h-4.9" }]],
+  log: [["path", { d: "M5 6h14M5 11h14M5 16h9" }]],
+  pause: [["path", { d: "M9 6v12M15 6v12" }]], play: [["path", { d: "M8 5.5v13l10-6.5z" }]], close: [["path", { d: "M6.5 6.5l11 11M17.5 6.5l-11 11" }]],
+  check: [["path", { d: "M5 12.5l4.5 4.5L19 7.5" }]],
+  send: [["path", { d: "M5 12h14M13 6l6 6-6 6" }]],
 };
 function icon(name) {
   const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
-  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 1.7, "stroke-linecap": "round", "stroke-linejoin": "round", class: "ico" })) svg.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", class: "ico" })) svg.setAttribute(k, v);
   for (const [tag, attrs] of ICONS[name] || []) { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); svg.append(el); }
   return svg;
 }
@@ -132,7 +144,7 @@ function tile(label, value, text, color) {
 
 // series: [{name, color, points:[[x,y],...]}]; opts: {height, fmtY, fmtX, step, target, minY, maxY}
 function lineChart(series, opts = {}) {
-  const W = 640, H = opts.height || 190, L = 40, R = 10, T = 10, B = 22;
+  const W = 640, H = opts.height || 190, L = 52, R = 10, T = 10, B = 22;
   const all = series.flatMap((x) => x.points);
   if (!all.length) return h("div", { class: "empty" }, "Данных пока нет");
   let x0 = Math.min(...all.map((p) => p[0])), x1 = Math.max(...all.map((p) => p[0]));
@@ -166,16 +178,33 @@ function spark(values, color) {
   if (values.length < 2) return h("span");
   const W = 120, H = 28, mn = Math.min(...values), mx = Math.max(...values) || 1, span = mx - mn || 1;
   const d = values.map((v, i) => `${i ? "L" : "M"}${(i / (values.length - 1) * W).toFixed(1)} ${(H - 2 - (v - mn) / span * (H - 4)).toFixed(1)}`).join("");
-  return s("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H }, s("path", { d, fill: "none", stroke: color || "var(--neon)", "stroke-width": 1.6 }));
+  return s("svg", { class: "spark", viewBox: `0 0 ${W} ${H}`, width: W, height: H }, s("path", { d, fill: "none", stroke: color || "var(--neon)", "stroke-width": 1.6 }));
 }
+
+// Лицо UNI: по глазам видно, как себя чувствует сервер
+const EYES = {
+  ok: "M82 76c5-26 41-26 46 0M192 76c5-26 41-26 46 0", // улыбается
+  sleep: "M84 66h42M194 66h42", // ночь, всё спокойно
+  busy: "M105 48v28M215 48v28", // широко открыты: много работы
+  hot: "M84 68l42-14M236 68l-42-14", // устал: жарко или тесно
+  bad: "M90 46l32 32M122 46l-32 32M198 46l32 32M230 46l-32 32", // что-то упало
+  lost: "M105 64h.01M215 64h.01", // связи нет
+};
+const MOOD_TONE = { hot: "warn", busy: "warn", bad: "bad", lost: "quiet" };
+function face(mood) {
+  return s("svg", { class: "visor" + (mood === "busy" || mood === "lost" ? " awake" : ""), viewBox: "0 0 320 124", "aria-hidden": "true" },
+    s("rect", { class: "ear", x: 0, y: 40, width: 12, height: 44, rx: 6 }), s("rect", { class: "ear", x: 308, y: 40, width: 12, height: 44, rx: 6 }),
+    s("rect", { class: "glass", x: 22, y: 2, width: 276, height: 120, rx: 46 }), s("g", { class: "eyes" }, s("path", { class: "eye", d: EYES[mood] })));
+}
+const INK = "#101c40";
 
 const card = (title, ...body) => h("section", { class: "card" }, title ? h("h3", {}, title) : null, ...body);
 const row = (main, sub, right) => h("div", { class: "row" }, h("div", { class: "grow" }, h("div", { class: "t" }, main), sub ? h("div", { class: "s" }, sub) : null), right);
 const loading = () => h("div", { class: "skel" }, h("i"), h("i"), h("i"));
-const failure = (e) => card(null, h("div", { class: "bad" }, "⚠️ " + e.message), h("div", { class: "dim" }, "Если сервис не подключён — проверьте .env и /doctor в боте."));
+const failure = (e) => card(null, h("div", { class: "bad" }, "" + e.message), h("div", { class: "dim" }, "Если сервис не подключён — проверьте .env и /doctor в боте."));
 async function section(title, loader, render) {
   const box = card(title, loading());
-  loader().then((d) => { box.replaceChildren(title ? h("h3", {}, title) : null, ...[].concat(render(d))); }).catch((e) => { box.replaceChildren(title ? h("h3", {}, title) : null, h("div", { class: "bad" }, "⚠️ " + e.message)); });
+  loader().then((d) => { box.replaceChildren(title ? h("h3", {}, title) : null, ...[].concat(render(d))); }).catch((e) => { box.replaceChildren(title ? h("h3", {}, title) : null, h("div", { class: "bad" }, "" + e.message)); });
   return box;
 }
 
@@ -190,25 +219,25 @@ async function viewServer(root) {
   async function refresh() {
     let o;
     try { o = await get("/api/overview"); } catch (e) { top.replaceChildren(failure(e)); return; }
-    $("host").textContent = `${o.host} · v${o.version}`;
+    $("host").textContent = `${o.host}, v${o.version}`;
     const sy = o.system;
     if (sy) {
       const disk = (sy.disks || []).slice().sort((a, b) => b.percent - a.percent)[0];
-      top.replaceChildren(card(null, h("div", { class: "tiles" },
-        tile("CPU", sy.cpu_percent, pct(sy.cpu_percent)), tile("RAM", sy.ram_percent, pct(sy.ram_percent)),
-        disk ? tile("Диск " + disk.mountpoint, disk.percent, pct(disk.percent)) : null,
-        sy.temperature ? tile("Температура", sy.temperature.current, Math.round(sy.temperature.current) + "°", sev(sy.temperature.current, 70, 85) === "ok" ? "var(--ok)" : sev(sy.temperature.current, 70, 85) === "warn" ? "var(--warn)" : "var(--bad)") : null),
-        h("div", { class: "row" }, h("div", { class: "grow dim" }, "Работает " + fmtDur(sy.uptime_sec) + (sy.load_avg ? " · нагрузка " + sy.load_avg.map((x) => x.toFixed(2)).join(" / ") : "") + ` · ${sy.cpu_threads} потоков`),
+      top.replaceChildren(h("section", { class: "uni" }, h("div", { class: "tiles", style: "margin-top:0" },
+        tile("CPU", sy.cpu_percent, pct(sy.cpu_percent), INK), tile("Память", sy.ram_percent, pct(sy.ram_percent), INK),
+        disk ? tile("Диск " + disk.mountpoint, disk.percent, pct(disk.percent), INK) : null,
+        sy.temperature ? tile("Темп.", sy.temperature.current, Math.round(sy.temperature.current) + "°", INK) : null),
+        h("div", { class: "row" }, h("div", { class: "grow dim" }, "Работает " + fmtDur(sy.uptime_sec) + (sy.load_avg ? ", нагрузка " + sy.load_avg.map((x) => x.toFixed(2)).join(" / ") : "") + `, ${sy.cpu_threads} потоков`),
           o.spark.length > 2 ? spark(o.spark.map((p) => p.cpu)) : null)));
     }
     svcBox.replaceChildren(
       card("Службы", ...(o.services.error ? [h("div", { class: "bad" }, o.services.error)] : o.services.map((u) =>
-        row([h("span", { class: "dot " + (u.active_state === "active" ? "ok" : u.active_state === "failed" ? "bad" : "warn") }), " ", u.name], u.error || `${u.active_state}${u.sub_state ? " · " + u.sub_state : ""}`,
-          o.restartable.includes(u.name) ? h("button", { class: "btn sm", onclick: act(async () => { if (!(await confirmAsk("Перезапустить " + u.name + "?"))) return; const r = await post("/api/services/restart", { unit: u.name }); if (!r.ok) throw new Error(r.message); return r; }, "Перезапущено") }, "↻") : null)))),
+        row([h("span", { class: "dot " + (u.active_state === "active" ? "ok" : u.active_state === "failed" ? "bad" : "warn") }), " ", u.name], u.error || `${u.active_state}${u.sub_state ? ", " + u.sub_state : ""}`,
+          o.restartable.includes(u.name) ? h("button", { class: "btn sm", onclick: act(async () => { if (!(await confirmAsk("Перезапустить " + u.name + "?"))) return; const r = await post("/api/services/restart", { unit: u.name }); if (!r.ok) throw new Error(r.message); return r; }, "Перезапущено") }, icon("reload")) : null)))),
       o.tasks.length ? card("Уведомления и фоновые задачи", ...o.tasks.map((t) => row(t.title, t.description, sw(t.running, async (on) => { const r = await post("/api/tasks/toggle", { name: t.name }); if (r.running !== on) throw new Error("Не переключилось"); })))) : null,
       o.power_enabled ? card("Питание", h("div", { class: "inline" },
-        h("button", { class: "btn", onclick: act(async () => { if (await confirmAsk("Перезагрузить сервер?")) await post("/api/power", { action: "reboot", confirm: true }); }, "Команда отправлена") }, "🔄 Перезагрузка"),
-        h("button", { class: "btn bad", onclick: act(async () => { if (await confirmAsk("ВЫКЛЮЧИТЬ сервер? Включить его удалённо будет нельзя.")) await post("/api/power", { action: "poweroff", confirm: true }); }, "Команда отправлена") }, "⏻ Выключить"))) : null);
+        h("button", { class: "btn", onclick: act(async () => { if (await confirmAsk("Перезагрузить сервер?")) await post("/api/power", { action: "reboot", confirm: true }); }, "Команда отправлена") }, "Перезагрузка"),
+        h("button", { class: "btn bad", onclick: act(async () => { if (await confirmAsk("ВЫКЛЮЧИТЬ сервер? Включить его удалённо будет нельзя.")) await post("/api/power", { action: "poweroff", confirm: true }); }, "Команда отправлена") }, "Выключить"))) : null);
   }
   await refresh(); every(() => { if (!svcBox.contains(document.activeElement)) refresh(); }, 6000);
   // история
@@ -223,14 +252,14 @@ async function viewServer(root) {
         h("div", { class: "chips" }, ["6h", "24h", "7d"].map((p) => h("button", { class: "chip" + (p === period ? " on" : ""), onclick: () => { period = p; hist(); } }, p === "6h" ? "6 ч" : p === "24h" ? "24 ч" : "7 дн"))),
         lineChart([{ name: "CPU %", color: "var(--neon)", points: pts("cpu") }, { name: "RAM %", color: "var(--pink)", points: pts("ram") }], { minY: 0, maxY: 100, fmtY: (v) => Math.round(v) + "%" }),
         pts("temp").length ? lineChart([{ name: "Температура °C", color: "var(--warn)", points: pts("temp") }], { height: 140, fmtY: (v) => Math.round(v) + "°" }) : null,
-        st ? h("div", { class: "dim" }, `CPU ср. ${pct(st.cpu_avg)} / макс ${pct(st.cpu_max)} · RAM ср. ${pct(st.ram_avg)} / макс ${pct(st.ram_max)}` + (st.temp_max != null ? ` · темп. макс ${Math.round(st.temp_max)}°` : "")) : null));
+        st ? h("div", { class: "dim" }, `CPU ср. ${pct(st.cpu_avg)} / макс ${pct(st.cpu_max)}, RAM ср. ${pct(st.ram_avg)} / макс ${pct(st.ram_max)}` + (st.temp_max != null ? `, темп. макс ${Math.round(st.temp_max)}°` : "")) : null));
     } catch (e) { histBox.replaceChildren(failure(e)); }
   }
   hist();
   root.append(reportCard());
   root.append(
     has("docker") ? await dockerCard() : null, await appsCards(),
-    fold("Процессы", () => get("/api/top"), (list) => ({ sum: list.length ? list[0].name : "", body: list.map((p) => row(p.name, `PID ${p.pid}`, h("span", { class: "dim" }, fmtBytes(p.rss) + " · " + num(p.mem_percent, 1) + "%"))) })),
+    fold("Процессы", () => get("/api/top"), (list) => ({ sum: list.length ? list[0].name : "", body: list.map((p) => row(p.name, `PID ${p.pid}`, h("span", { class: "dim" }, fmtBytes(p.rss) + ", " + num(p.mem_percent, 1) + "%"))) })),
     await logsCard());
 }
 
@@ -239,7 +268,7 @@ function reportCard() {
   const box = h("div"), names = { week: "Неделя", month: "Месяц", year: "Год" };
   let period = "week";
   const chips = () => h("div", { class: "chips" }, Object.keys(names).map((p) => h("button", { class: "chip" + (p === period ? " on" : ""), onclick: () => { period = p; load(); } }, names[p])));
-  const delta = (now, before) => before == null ? "" : Math.abs(now - before) < 1 ? " · как раньше" : ` · ${now > before ? "+" : "−"}${Math.abs(now - before).toFixed(0)} п.п.`;
+  const delta = (now, before) => before == null ? "" : Math.abs(now - before) < 1 ? ", как раньше" : `, ${now > before ? "+" : "−"}${Math.abs(now - before).toFixed(0)} п.п.`;
   async function load() {
     box.replaceChildren(card("Отчёт", chips(), loading()));
     try {
@@ -265,7 +294,7 @@ async function dockerCard() {
       const list = await get("/api/docker");
       box.replaceChildren(h("h3", {}, "Docker", h("small", {}, list.length + " контейнеров")), ...list.map((c) =>
         row([h("span", { class: "dot " + (c.state === "running" && !c.problem ? "ok" : c.state === "running" ? "warn" : "bad") }), " ", c.name], c.problem || c.status,
-          h("span", {}, h("button", { class: "btn sm", onclick: () => showLogs(c.name) }, "📜"), " ", h("button", { class: "btn sm", onclick: act(async () => { if (!(await confirmAsk("Перезапустить " + c.name + "?"))) return; const r = await post("/api/docker/restart", { name: c.name }); if (!r.ok) throw new Error(r.message); load(); }, "Перезапущен") }, "↻")))));
+          h("span", {}, h("button", { class: "btn sm", onclick: () => showLogs(c.name) }, icon("log")), " ", h("button", { class: "btn sm", onclick: act(async () => { if (!(await confirmAsk("Перезапустить " + c.name + "?"))) return; const r = await post("/api/docker/restart", { name: c.name }); if (!r.ok) throw new Error(r.message); load(); }, "Перезапущен") }, icon("reload"))))));
     } catch (e) { box.replaceChildren(h("h3", {}, "Docker"), h("div", { class: "dim" }, e.message)); }
   };
   async function showLogs(name) {
@@ -300,10 +329,10 @@ const errCard = (title, d) => h("section", { class: "card note" }, h("span", { c
 function qbitCard(d) {
   if (d.error) return errCard("qBittorrent", d);
   const magnet = h("input", { placeholder: "magnet:?xt=…" });
-  return card("qBittorrent", h("div", { class: "inline" }, h("div", {}, h("div", { class: "big ok" }, "↓ " + fmtSpeed(d.transfer.dl_speed)), h("div", { class: "dim" }, "↑ " + fmtSpeed(d.transfer.up_speed))),
-    h("span", { class: "right" }, h("button", { class: "btn sm", onclick: act(() => post("/api/qbit/toggle", { pause: true }), "Все на паузе") }, "⏸"), " ", h("button", { class: "btn sm", onclick: act(() => post("/api/qbit/toggle", { pause: false }), "Запущено") }, "▶"))),
-    ...d.torrents.slice(0, 12).map((t) => h("div", { class: "row" }, h("div", { class: "grow" }, h("div", { class: "t" }, t.name), h("div", { class: "bar" }, h("i", { style: `width:${Math.round(t.progress * 100)}%` })), h("div", { class: "s" }, `${Math.round(t.progress * 100)}% · ${t.state} · ${fmtBytes(t.size)}` + (t.dlspeed ? " · " + fmtSpeed(t.dlspeed) : "")))),
-    ), h("div", { class: "inline", style: "margin-top:10px" }, magnet, h("button", { class: "btn", onclick: act(async () => { await post("/api/qbit/magnet", { magnet: magnet.value }); magnet.value = ""; }, "🧲 Добавлено") }, "Добавить")));
+  return card("qBittorrent", h("div", { class: "inline" }, h("div", {}, h("div", { class: "big ok" }, "Приём " + fmtSpeed(d.transfer.dl_speed)), h("div", { class: "dim" }, "Отдача " + fmtSpeed(d.transfer.up_speed))),
+    h("span", { class: "right" }, h("button", { class: "btn sm", onclick: act(() => post("/api/qbit/toggle", { pause: true }), "Все на паузе") }, icon("pause")), " ", h("button", { class: "btn sm", onclick: act(() => post("/api/qbit/toggle", { pause: false }), "Запущено") }, icon("play")))),
+    ...d.torrents.slice(0, 12).map((t) => h("div", { class: "row" }, h("div", { class: "grow" }, h("div", { class: "t" }, t.name), h("div", { class: "bar" }, h("i", { style: `width:${Math.round(t.progress * 100)}%` })), h("div", { class: "s" }, `${Math.round(t.progress * 100)}%, ${t.state}, ${fmtBytes(t.size)}` + (t.dlspeed ? ", " + fmtSpeed(t.dlspeed) : "")))),
+    ), h("div", { class: "inline", style: "margin-top:10px" }, magnet, h("button", { class: "btn", onclick: act(async () => { await post("/api/qbit/magnet", { magnet: magnet.value }); magnet.value = ""; }, "Добавлено") }, "Добавить")));
 }
 function adguardCard(d) {
   if (d.error) return errCard("AdGuard Home", d);
@@ -315,17 +344,17 @@ function adguardCard(d) {
 }
 function speedCard(d) {
   if (d.error) return errCard("Speedtest", d);
-  return card("Speedtest", d ? h("div", { class: "grid g4" }, h("div", {}, h("div", { class: "big ok" }, num(d.download_mbps, 0)), h("div", { class: "dim" }, "↓ Мбит/с")), h("div", {}, h("div", { class: "big" }, num(d.upload_mbps, 0)), h("div", { class: "dim" }, "↑ Мбит/с")), h("div", {}, h("div", { class: "big" }, num(d.ping_ms, 0)), h("div", { class: "dim" }, "пинг мс"))) : h("div", { class: "empty" }, "Замеров нет"),
-    h("button", { class: "btn", onclick: act(() => post("/api/speedtest/run"), "Замер запущен — результат через минуту") }, "▶ Новый замер"));
+  return card("Speedtest", d ? h("div", { class: "grid g4" }, h("div", {}, h("div", { class: "big ok" }, num(d.download_mbps, 0)), h("div", { class: "dim" }, "приём, Мбит/с")), h("div", {}, h("div", { class: "big" }, num(d.upload_mbps, 0)), h("div", { class: "dim" }, "отдача, Мбит/с")), h("div", {}, h("div", { class: "big" }, num(d.ping_ms, 0)), h("div", { class: "dim" }, "пинг, мс"))) : h("div", { class: "empty" }, "Замеров нет"),
+    h("button", { class: "btn", onclick: act(() => post("/api/speedtest/run"), "Замер запущен — результат через минуту") }, "Новый замер"));
 }
 function jellyCard(d) {
   if (d.error) return errCard("Jellyfin", d);
-  return card("Jellyfin", ...(d.now_playing.length ? d.now_playing.map((p) => row("▶ " + p.title, `${p.user} · ${p.device}`, h("span", { class: "dim" }, p.progress != null ? Math.round(p.progress) + "%" : ""))) : [h("div", { class: "dim" }, "Сейчас ничего не играет")]),
-    h("div", { class: "dim", style: "margin-top:8px" }, "Недавно добавлено: " + d.recent.map((m) => m.title).join(" · ")));
+  return card("Jellyfin", ...(d.now_playing.length ? d.now_playing.map((p) => row(p.title, `${p.user}, ${p.device}`, h("span", { class: "dim" }, p.progress != null ? Math.round(p.progress) + "%" : ""))) : [h("div", { class: "dim" }, "Сейчас ничего не играет")]),
+    h("div", { class: "dim", style: "margin-top:8px" }, "Недавно добавлено: " + d.recent.map((m) => m.title).join(", ")));
 }
 function tailCard(d) {
   if (d.error) return errCard("Tailscale", d);
-  return card("Tailscale", h("div", { class: "dim" }, `${d.nodes.filter((n) => n.online).length} из ${d.nodes.length} онлайн`), ...d.nodes.map((n) => row([h("span", { class: "dot " + (n.online ? "ok" : "bad") }), " ", n.name + (n.is_self ? " (этот сервер)" : "")], `${n.ip} · ${n.os}`)));
+  return card("Tailscale", h("div", { class: "dim" }, `${d.nodes.filter((n) => n.online).length} из ${d.nodes.length} онлайн`), ...d.nodes.map((n) => row([h("span", { class: "dot " + (n.online ? "ok" : "bad") }), " ", n.name + (n.is_self ? " (этот сервер)" : "")], `${n.ip}, ${n.os}`)));
 }
 
 // ---------------------------------------------------------------- 🔎 САЙТЫ
@@ -341,11 +370,11 @@ async function viewSites(root) {
     } catch (e) { list.replaceChildren(failure(e)); }
   }
   function siteRow(x, cur) {
-    const icon = x.paused ? "⏸" : x.error ? "⚠️" : x.is_price ? "💰" : "📄";
+    
     const drop = x.last_price != null && x.price != null && x.price !== x.last_price;
     return h("div", { class: "card", style: "cursor:pointer", onclick: () => openSite(x.uuid, cur) },
-      h("div", { class: "row", style: "border:0;padding:0" }, h("div", { class: "grow" }, h("div", { class: "t" }, icon + " " + x.name), h("div", { class: "s" }, new URL(x.url).hostname + " · " + (x.is_price ? "проверено " : "изменялось ") + fmtAgo(x.is_price ? x.last_checked : x.last_changed))),
-        x.is_price && x.price != null ? h("div", { style: "text-align:right" }, h("div", { class: "big " + (drop ? (x.price < x.last_price ? "ok" : "bad") : "") }, money(x.price, cur)), drop ? h("div", { class: "s" }, "было " + money(x.last_price, cur)) : null, x.target ? h("div", { class: "s pink" }, "🎯 " + money(x.target, cur)) : null) : null),
+      h("div", { class: "row", style: "border:0;padding:0" }, h("div", { class: "grow" }, h("div", { class: "t" }, x.name), h("div", { class: "s" }, new URL(x.url).hostname + ", " + (x.paused ? "на паузе, " : "") + (x.is_price ? "проверено " : "изменялось ") + fmtAgo(x.is_price ? x.last_checked : x.last_changed))),
+        x.is_price && x.price != null ? h("div", { style: "text-align:right" }, h("div", { class: "big " + (drop ? (x.price < x.last_price ? "ok" : "bad") : "") }, money(x.price, cur)), drop ? h("div", { class: "s" }, "было " + money(x.last_price, cur)) : null, x.target ? h("div", { class: "s pink" }, "цель " + money(x.target, cur)) : null) : null),
       x.error ? h("div", { class: "bad s" }, x.error) : null);
   }
   async function openSite(uuid, cur) {
@@ -354,19 +383,19 @@ async function viewSites(root) {
       const d = await get("/api/sites/" + uuid), x = d.site, st = d.stats;
       const target = h("input", { type: "number", step: "any", placeholder: "Цена-цель, например 1100", value: x.target || "" });
       const act2 = (fn, ok) => act(async () => { await fn(); openSite(uuid, cur); load(); }, ok);
-      sheet(h("h3", { style: "margin:0;color:var(--text)" }, x.name), h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", class: "dim" }, new URL(x.url).hostname + " ↗"),
+      sheet(h("h3", {  }, x.name), h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", class: "dim" }, new URL(x.url).hostname + ""),
         x.is_price ? h("div", {}, h("div", { class: "big" }, money(x.price, cur)), st ? h("div", { class: "dim" }, `За всё время: ${money(st.lowest, cur)} … ${money(st.highest, cur)}`) : null, x.in_stock != null ? h("div", { class: x.in_stock ? "ok" : "bad" }, x.in_stock ? "В наличии" : "Нет в наличии") : null) : null,
         d.series.length ? lineChart([{ name: "", color: "var(--neon)", points: d.series }], { step: true, target: x.target, fmtY: (v) => num(v, 0) }) : null,
-        x.error ? h("div", { class: "bad" }, "⚠️ " + x.error + (x.blocked ? (x.browser ? " — сайт не пускает даже браузер" : " — включите «Браузер» ниже") : "")) : null,
-        h("div", { class: "dim" }, `Проверено ${fmtAgo(x.last_checked)} · изменялось ${fmtAgo(x.last_changed)}`),
-        x.is_price ? h("div", { class: "inline" }, target, h("button", { class: "btn", onclick: act2(() => post(`/api/sites/${uuid}/target`, { price: target.value }), "Цель сохранена") }, "🎯")) : null,
+        x.error ? h("div", { class: "bad" }, "" + x.error + (x.blocked ? (x.browser ? " — сайт не пускает даже браузер" : " — включите «Браузер» ниже") : "")) : null,
+        h("div", { class: "dim" }, `Проверено ${fmtAgo(x.last_checked)}, изменялось ${fmtAgo(x.last_changed)}`),
+        x.is_price ? h("div", { class: "inline" }, target, h("button", { class: "btn", onclick: act2(() => post(`/api/sites/${uuid}/target`, { price: target.value }), "Цель сохранена") }, "Поставить")) : null,
         h("div", { class: "chips" },
-          h("button", { class: "btn sm", onclick: act2(() => post(`/api/sites/${uuid}/check`), "Проверяю…") }, "⟳ Проверить"),
-          h("button", { class: "btn sm", onclick: act2(() => post(`/api/sites/${uuid}/pause`, { paused: !x.paused }), "Готово") }, x.paused ? "▶ Возобновить" : "⏸ Пауза"),
-          h("button", { class: "btn sm" + (x.browser ? " pink" : ""), onclick: act2(() => post(`/api/sites/${uuid}/browser`, { on: !x.browser }), "Переключено, проверяю заново") }, "🌐 Браузер: " + (x.browser ? "вкл" : "выкл"))),
+          h("button", { class: "btn sm", onclick: act2(() => post(`/api/sites/${uuid}/check`), "Проверяю…") }, "Проверить"),
+          h("button", { class: "btn sm", onclick: act2(() => post(`/api/sites/${uuid}/pause`, { paused: !x.paused }), "Готово") }, x.paused ? "Возобновить" : "Пауза"),
+          h("button", { class: "btn sm" + (x.browser ? " pink" : ""), onclick: act2(() => post(`/api/sites/${uuid}/browser`, { on: !x.browser }), "Переключено, проверяю заново") }, "Браузер: " + (x.browser ? "вкл" : "выкл"))),
         h("select", { onchange: (ev) => post(`/api/sites/${uuid}/interval`, { minutes: Number(ev.target.value) }).then(() => toast("Частота изменена")).catch((e) => toast(e.message, true)) },
           [[0, "Частота: как в changedetection"], [15, "Каждые 15 минут"], [60, "Каждый час"], [180, "Каждые 3 часа"], [720, "Каждые 12 часов"], [1440, "Раз в сутки"]].map(([v, t]) => h("option", { value: v, selected: v === x.interval_min }, t))),
-        h("div", { class: "inline" }, h("button", { class: "btn bad", onclick: act(async () => { if (!(await confirmAsk("Удалить слежку?"))) return; await del("/api/sites/" + uuid); closeSheet(); load(); }, "Удалено") }, "🗑 Удалить"), h("button", { class: "btn", onclick: closeSheet }, "Закрыть")));
+        h("div", { class: "inline" }, h("button", { class: "btn bad", onclick: act(async () => { if (!(await confirmAsk("Удалить слежку?"))) return; await del("/api/sites/" + uuid); closeSheet(); load(); }, "Удалено") }, "Удалить"), h("button", { class: "btn", onclick: closeSheet }, "Закрыть")));
     } catch (e) { sheet(failure(e), h("button", { class: "btn", onclick: closeSheet }, "Закрыть")); }
   }
   await load();
@@ -382,14 +411,14 @@ function addSiteCard(done) {
 }
 
 // ---------------------------------------------------------------- 🎬 КИНО
-// Серии одного сериала сворачиваем в одну строку: «Джентльмены · 8 сер.»
+// Серии одного сериала сворачиваем в одну строку: «Джентльмены, 8 сер.»
 function groupRecent(items) {
   const kinds = { Episode: "Серия", Movie: "Фильм", Series: "Сериал", Season: "Сезон" }, out = [], seen = new Map();
   for (const m of items) {
     const g = /^(.*?)\s+S\d+E\d+/.exec(m.title || "");
     if (!g) { out.push({ ...m, kind: kinds[m.kind] || m.kind }); continue; }
     const hit = seen.get(g[1]);
-    if (hit) { hit.n++; hit.title = `${g[1]} · ${hit.n} сер.`; continue; }
+    if (hit) { hit.n++; hit.title = `${g[1]}, ${hit.n} сер.`; continue; }
     const entry = { title: g[1], n: 1, kind: "Сериал", year: m.year }; seen.set(g[1], entry); out.push(entry);
   }
   return out;
@@ -402,7 +431,7 @@ async function viewMovies(root) {
     results.replaceChildren(loading());
     const d = await get("/api/movies/search?q=" + encodeURIComponent(q.value.trim()));
     const items = [...(Array.isArray(d.movies) ? d.movies.map((m) => ({ kind: "movie", id: m.tmdb_id, m, have: m.radarr_id })) : []), ...(Array.isArray(d.shows) ? d.shows.map((m) => ({ kind: "show", id: m.tvdb_id, m, have: m.sonarr_id })) : [])];
-    results.replaceChildren(items.length ? card("Найдено", ...items.slice(0, 14).map((it) => row((it.kind === "show" ? "📺 " : "🎬 ") + it.m.title + (it.m.year ? ` (${it.m.year})` : ""), (it.m.overview || "").slice(0, 110), it.have ? h("span", { class: "badge" }, "уже есть") : h("button", { class: "btn sm", onclick: act(async () => { const r = await post("/api/movies/add", { kind: it.kind, id: it.id }); load(); return r; }, (r) => "Добавлено: " + r.title) }, "＋")))) : card(null, h("div", { class: "empty" }, "Ничего не нашлось")));
+    results.replaceChildren(items.length ? card("Найдено", ...items.slice(0, 14).map((it) => row(it.m.title + (it.m.year ? ` (${it.m.year})` : ""), (it.m.overview || "").slice(0, 110), it.have ? h("span", { class: "badge" }, "уже есть") : h("button", { class: "btn sm", onclick: act(async () => { const r = await post("/api/movies/add", { kind: it.kind, id: it.id }); load(); return r; }, (r) => "Добавлено: " + r.title) }, icon("plus"))))) : card(null, h("div", { class: "empty" }, "Ничего не нашлось")));
   });
   root.append(card("Поиск", h("div", { class: "inline" }, q, h("button", { class: "btn", onclick: go }, "Найти"))), results);
   q.addEventListener("keydown", (e) => { if (e.key === "Enter") q.nextSibling.click(); });
@@ -417,11 +446,11 @@ async function viewMovies(root) {
           h("div", { class: "grow" },
             h("div", { class: "t" }, x.title || `Сериал: ${x.episodes} серий в очереди`),
             h("div", { class: "bar" }, h("i", { style: `width:${Math.round(x.progress)}%` })),
-            h("div", { class: "s" }, `${Math.round(x.progress)}%` + (x.timeleft ? " · " + x.timeleft : "") + (x.problem ? " · ⚠️ " + x.problem : "")))));
+            h("div", { class: "s" }, `${Math.round(x.progress)}%` + (x.timeleft ? ", " + x.timeleft : "") + (x.problem ? ", " + x.problem : "")))));
         box.append(card(title, ...(rows.length ? rows : [h("div", { class: "dim" }, "Очередь пуста")])));
       };
       queueCard("Radarr: загрузки", d.movie_queue); queueCard("Sonarr: загрузки", d.show_queue);
-      if (d.recent && !d.recent.error) box.append(card("Недавно добавлено", ...groupRecent(d.recent).map((m) => row(m.title, [m.kind, m.year].filter(Boolean).join(" · ")))));
+      if (d.recent && !d.recent.error) box.append(card("Недавно добавлено", ...groupRecent(d.recent).map((m) => row(m.title, [m.kind, m.year].filter(Boolean).join(", ")))));
       if (!d.radarr && !d.sonarr) box.append(card(null, h("div", { class: "empty" }, "Radarr/Sonarr не подключены")));
     } catch (e) { box.replaceChildren(failure(e)); }
   }
@@ -431,15 +460,15 @@ async function viewMovies(root) {
 // ---------------------------------------------------------------- 💰 ДЕНЬГИ
 function p2pCard(d) {
   const q = d.quote, st = d.stats, cur = fiatSign(d.fiat);
-  return card("P2P · продать " + (d.asset || "USDT"), h("div", { class: "grid g2" }, h("div", {}, h("div", { class: "big pink" }, num(q.best, 2) + " " + cur), h("div", { class: "dim" }, "лучшая цена")), h("div", {}, h("div", { class: "big" }, num(q.typical, 2) + " " + cur), h("div", { class: "dim" }, "типичная"))),
+  return card("P2P, продать " + (d.asset || "USDT"), h("div", { class: "grid g2" }, h("div", {}, h("div", { class: "big pink" }, num(q.best, 2) + " " + cur), h("div", { class: "dim" }, "лучшая цена")), h("div", {}, h("div", { class: "big" }, num(q.typical, 2) + " " + cur), h("div", { class: "dim" }, "типичная"))),
     st ? h("div", { class: "dim" }, `24 ч: ${num(st.low, 2)} … ${num(st.high, 2)} (${st.points} точек)`) : null,
     d.points.length > 1 ? lineChart([{ name: "лучшая", color: "var(--pink)", points: d.points.map((p) => [p[0], p[1]]) }, { name: "типичная", color: "var(--neon)", points: d.points.map((p) => [p[0], p[2]]) }], { fmtY: (v) => num(v, 1) }) : null,
-    ...q.ads.slice(0, 5).map((a) => row(`${num(a.price, 2)} ${cur} · ${a.merchant || "—"}`, `${a.methods.slice(0, 2).join(", ")}${a.methods.length > 2 ? " +" + (a.methods.length - 2) : ""}${a.finish_rate != null ? " · " + Math.round(a.finish_rate * 100) + "% сделок" : ""}`)));
+    ...q.ads.slice(0, 5).map((a) => row(`${num(a.price, 2)} ${cur}, ${a.merchant || "—"}`, `${a.methods.slice(0, 2).join(", ")}${a.methods.length > 2 ? " +" + (a.methods.length - 2) : ""}${a.finish_rate != null ? ", " + Math.round(a.finish_rate * 100) + "% сделок" : ""}`)));
 }
 async function viewMoney(root) {
-  const text = h("input", { placeholder: "кофе 85  ·  такси 120  ·  +5000 зарплата", enterkeyhint: "done" });
+  const text = h("input", { placeholder: "кофе 85", enterkeyhint: "done" });
   const box = h("div", { class: "grid" });
-  const add = act(async () => { const r = await post("/api/finance/expense", { text: text.value }); text.value = ""; load(); return r; }, (r) => `Записано: ${cents(Math.abs(r.cents))}` + (r.category ? " · " + r.category : ""));
+  const add = act(async () => { const r = await post("/api/finance/expense", { text: text.value }); text.value = ""; load(); return r; }, (r) => `Записано: ${cents(Math.abs(r.cents))}` + (r.category ? ", " + r.category : ""));
   if (has("finance")) root.append(card("Быстрая запись", h("div", { class: "inline" }, text, h("button", { class: "btn", onclick: add }, "Записать"))));
   root.append(box);
   text.addEventListener("keydown", (e) => { if (e.key === "Enter") text.nextSibling.click(); });
@@ -453,7 +482,7 @@ async function viewMoney(root) {
       box.append(card("Этот месяц", h("div", { class: "grid g2" }, h("div", {}, h("div", { class: "big bad" }, cents(m.spent, cur)), h("div", { class: "dim" }, "потрачено")), h("div", {}, h("div", { class: "big ok" }, cents(m.earned, cur)), h("div", { class: "dim" }, "доходы"))),
         ...m.by_category.slice(0, 8).map(([n, v]) => h("div", { class: "row" }, h("div", { class: "grow" }, h("div", { class: "t" }, n), h("div", { class: "bar" }, h("i", { style: `width:${Math.round(v / max * 100)}%` }))), h("span", { class: "dim" }, cents(v, cur))))),
         card("Счета", ...d.accounts.map((a) => row(a.name, a.offbudget ? "вне бюджета" : "", h("b", {}, a.balance != null ? cents(a.balance, cur) : "—")))),
-        card("Последние операции", ...(d.recent.length ? d.recent.map((t) => row(t.payee || t.notes || "—", [t.date, t.category].filter(Boolean).join(" · "), h("b", { class: t.cents < 0 ? "" : "ok" }, cents(t.cents, cur)))) : [h("div", { class: "empty" }, "Операций нет")])));
+        card("Последние операции", ...(d.recent.length ? d.recent.map((t) => row(t.payee || t.notes || "—", [t.date, t.category].filter(Boolean).join(", "), h("b", { class: t.cents < 0 ? "" : "ok" }, cents(t.cents, cur)))) : [h("div", { class: "empty" }, "Операций нет")])));
     } else if (fin.status === "rejected") box.append(errCard("Actual Budget", { error: fin.reason.message }));
     if (p2p.status === "fulfilled" && p2p.value) {
       box.append(p2pCard(p2p.value));
@@ -466,7 +495,7 @@ async function viewMoney(root) {
 async function viewNews(root) {
   if (!IS_GUEST) root.append(group(null, li("Категории и источники", "Настроить, что приходит в новости", null, () => show("more/settings"))));
   root.append(await section(null, () => get("/api/news"), (items) => items.length ? items.map((n) => h("article", { class: "news" },
-    h("div", { class: "meta" }, `${n.feed} · ${fmtDate(n.sent_ts)}`),
+    h("div", { class: "meta" }, `${n.feed}, ${fmtDate(n.sent_ts)}`),
     h("div", { class: "head" }, /^https?:\/\//.test(n.link || "") ? h("a", { href: n.link, onclick: (e) => { e.preventDefault(); reader(n.link, n.title); } }, n.title) : n.title),
     n.text ? h("div", { class: "sum" }, n.text) : null)) : [h("div", { class: "empty" }, IS_GUEST ? "Пока ничего не присылал" : "Пока ничего не присылал. Выберите подборки или добавьте свои ленты в «Категории и источники» выше, и новости начнут приходить по расписанию.")]));
 }
@@ -475,8 +504,8 @@ async function viewNews(root) {
 function reader(url, title) {
   const host = (() => { try { return new URL(url).hostname; } catch (e) { return ""; } })();
   const body = h("div", { class: "reader" }, loading());
-  sheet(h("h3", { style: "margin:0;color:var(--text)" }, title || host), h("div", { class: "dim" }, host), body,
-    h("button", { class: "btn", onclick: () => openLink(url) }, "Открыть оригинал ↗"));
+  sheet(h("h3", {  }, title || host), h("div", { class: "dim" }, host), body,
+    h("button", { class: "btn", onclick: () => openLink(url) }, "Открыть оригинал"));
   get("/api/read?url=" + encodeURIComponent(url))
     .then((d) => body.replaceChildren(...d.paragraphs.map((p) => h("p", {}, p))))
     .catch((e) => body.replaceChildren(h("div", { class: "bad" }, "Не получилось показать текст: " + e.message), h("div", { class: "dim" }, "Откройте оригинал кнопкой ниже.")));
@@ -498,20 +527,20 @@ function chatCard() {
     const t = input.value.trim(); if (!t) return; input.value = "";
     log.append(h("div", { class: "bubble me" }, t));
     const wait = h("div", { class: "bubble bot dim" }, "думаю… (на процессоре это может занять минуту)"); log.append(wait);
-    if (about) { try { const r = await post("/api/ask-server", { question: t }); wait.className = "bubble bot"; wait.textContent = r.reply; } catch (e) { wait.className = "bubble bot bad"; wait.textContent = "⚠️ " + e.message; } return; }
+    if (about) { try { const r = await post("/api/ask-server", { question: t }); wait.className = "bubble bot"; wait.textContent = r.reply; } catch (e) { wait.className = "bubble bot bad"; wait.textContent = "" + e.message; } return; }
     history.push({ role: "user", content: t });
-    try { const r = await post("/api/chat", { messages: history }); history.push({ role: "assistant", content: r.reply }); wait.className = "bubble bot"; wait.textContent = r.reply; } catch (e) { wait.className = "bubble bot bad"; wait.textContent = "⚠️ " + e.message; history.pop(); }
+    try { const r = await post("/api/chat", { messages: history }); history.push({ role: "assistant", content: r.reply }); wait.className = "bubble bot"; wait.textContent = r.reply; } catch (e) { wait.className = "bubble bot bad"; wait.textContent = "" + e.message; history.pop(); }
   });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.nextSibling.click(); });
-  return card("Спросить ИИ", mode, log, h("div", { class: "inline" }, input, h("button", { class: "btn", onclick: send, "aria-label": "Отправить" }, "→")));
+  return card("Спросить ИИ", mode, log, h("div", { class: "inline" }, input, h("button", { class: "btn", onclick: send, "aria-label": "Отправить" }, icon("send"))));
 }
 async function remindersCard() {
-  const box = card("Напоминания", loading()), text = h("input", { placeholder: "завтра 9:00 оплатить · каждый пн 9:00 планёрка" });
+  const box = card("Напоминания", loading()), text = h("input", { placeholder: "завтра 9:00 оплатить, каждый пн 9:00 планёрка" });
   async function load() {
     try {
       const items = await get("/api/reminders");
-      box.replaceChildren(h("h3", {}, "Напоминания", items.length ? null : h("small", {}, "пока нет")), ...(items.length ? items.map((r) => row(r.text, fmtDate(r.due_ts) + (r.rule_text ? " · 🔁 " + r.rule_text : ""), h("button", { class: "btn sm bad", onclick: act(async () => { await del("/api/reminders/" + r.id); load(); }) }, "✕"))) : []),
-        h("div", { class: "inline", style: "margin-top:10px" }, text, h("button", { class: "btn", onclick: act(async () => { const r = await post("/api/reminders", { text: text.value }); text.value = ""; load(); return r; }, (r) => "Напомню " + fmtDate(r.due)) }, "＋")));
+      box.replaceChildren(h("h3", {}, "Напоминания", items.length ? null : h("small", {}, "пока нет")), ...(items.length ? items.map((r) => row(r.text, fmtDate(r.due_ts) + (r.rule_text ? ", " + r.rule_text : ""), h("button", { class: "btn sm bad", onclick: act(async () => { await del("/api/reminders/" + r.id); load(); }) }, icon("close")))) : []),
+        h("div", { class: "inline", style: "margin-top:10px" }, text, h("button", { class: "btn", onclick: act(async () => { const r = await post("/api/reminders", { text: text.value }); text.value = ""; load(); return r; }, (r) => "Напомню " + fmtDate(r.due)) }, icon("plus"))));
     } catch (e) { box.replaceChildren(h("h3", {}, "Напоминания"), h("div", { class: "bad" }, e.message)); }
   }
   await load(); return box;
@@ -521,8 +550,8 @@ async function notesCard() {
   async function load() {
     try {
       const items = await get("/api/notes");
-      box.replaceChildren(h("h3", {}, "Заметки", items.length ? null : h("small", {}, "пока нет")), ...(items.length ? items.map((n) => row(n.text, fmtDate(n.ts), h("button", { class: "btn sm bad", onclick: act(async () => { await del("/api/notes/" + n.id); load(); }) }, "✕"))) : []),
-        text, h("button", { class: "btn", style: "margin-top:8px", onclick: act(async () => { await post("/api/notes", { text: text.value }); text.value = ""; load(); }, "Сохранено") }, "＋ Сохранить"));
+      box.replaceChildren(h("h3", {}, "Заметки", items.length ? null : h("small", {}, "пока нет")), ...(items.length ? items.map((n) => row(n.text, fmtDate(n.ts), h("button", { class: "btn sm bad", onclick: act(async () => { await del("/api/notes/" + n.id); load(); }) }, icon("close")))) : []),
+        text, h("button", { class: "btn", style: "margin-top:8px", onclick: act(async () => { await post("/api/notes", { text: text.value }); text.value = ""; load(); }, "Сохранено") }, "Сохранить"));
     } catch (e) { box.replaceChildren(h("h3", {}, "Заметки"), h("div", { class: "bad" }, e.message)); }
   }
   await load(); return box;
@@ -536,7 +565,7 @@ const li = (main, sub, right, go) => h(go ? "button" : "div", { class: "li" + (g
 
 function quick(kind) {
   const cfg = {
-    spend: { title: "Новая трата", ph: "кофе 85", hint: "Сумма и подпись. Доход — со знаком плюс: +5000 зарплата.", run: (v) => post("/api/finance/expense", { text: v }), ok: (r) => `Записано: ${cents(Math.abs(r.cents))}` + (r.category ? " · " + r.category : "") },
+    spend: { title: "Новая трата", ph: "кофе 85", hint: "Сумма и подпись. Доход — со знаком плюс: +5000 зарплата.", run: (v) => post("/api/finance/expense", { text: v }), ok: (r) => `Записано: ${cents(Math.abs(r.cents))}` + (r.category ? ", " + r.category : "") },
     note: { title: "Новая заметка", ph: "Что запомнить?", multi: true, run: (v) => post("/api/notes", { text: v }), ok: "Заметка сохранена" },
     remind: { title: "Новое напоминание", ph: "завтра 9:00 оплатить", hint: "Можно повторять: «каждый пн 9:00 планёрка».", run: (v) => post("/api/reminders", { text: v }), ok: (r) => "Напомню " + fmtDate(r.due) },
     link: { title: "Следить за ценой", ph: "Ссылка на товар", run: async (v) => { const r = await post("/api/sites", { urls: v, mode: "price", browser: false }); if (r.failed.length) throw new Error(r.failed.map((f) => f.error).join("; ")); return r; }, ok: "Слежка добавлена" },
@@ -558,7 +587,7 @@ async function launcherBoard() {
     const app = (x, key, extra) => h("button", { class: "app" + (x.available === false ? " unavailable" : ""), disabled: x.available === false, title: x.available === false ? T("Настройте безопасный адрес приложения") : undefined, onclick: x.url ? () => openLink(x.url) : null, ...extra }, h("span", { class: "ai" }, x.icon, dot(key)), h("span", { class: "at" }, x.title));
     const link = (x) => { const b = app(x, x.url, { title: x.url }); let t; b.addEventListener("pointerdown", () => { t = setTimeout(() => linkMenu(x, st, draw), 650); });
       ["pointerup", "pointerleave"].forEach((e) => b.addEventListener(e, () => clearTimeout(t))); return b; };
-    const add = h("button", { class: "app add", onclick: () => addLink(draw, st) }, h("span", { class: "ai" }, "＋"), h("span", { class: "at" }, T("Ссылка")));
+    const add = h("button", { class: "app add", onclick: () => addLink(draw, st) }, h("span", { class: "ai" }, icon("plus")), h("span", { class: "at" }, T("Ссылка")));
     const groups = {};
     st.links.forEach((x) => (groups[x.group || ""] = groups[x.group || ""] || []).push(x));
     const named = Object.keys(groups).filter((g) => g);
@@ -575,7 +604,7 @@ function linkMenu(x, st, draw) {
   const send = (body) => act(async () => { const r = await post("/api/launcher", { url: x.url, ...body }); Object.assign(st, r); draw(st); closeSheet(); });
   const groupIn = h("input", { value: x.group || "", placeholder: "Группа, например Дом", maxlength: "24" });
   sheet(h("div", { class: "sheet-title" }, x.icon + " " + x.title), h("div", { class: "dim small" }, x.url),
-    h("div", { class: "chips" }, h("button", { class: "btn sm", onclick: send({ op: "move", step: -1 }) }, "◀ Левее"), h("button", { class: "btn sm", onclick: send({ op: "move", step: 1 }) }, "Правее ▶")),
+    h("div", { class: "chips" }, h("button", { class: "btn sm", onclick: send({ op: "move", step: -1 }) }, "Левее"), h("button", { class: "btn sm", onclick: send({ op: "move", step: 1 }) }, "Правее")),
     field("Группа", h("div", { class: "inline" }, groupIn, h("button", { class: "btn", onclick: () => send({ op: "group", group: groupIn.value })() }, "OK")), "Пусто — общая сетка."),
     h("button", { class: "btn block bad", onclick: act(async () => { if (await confirmAsk(`Убрать «${x.title}»?`)) { Object.assign(st, await post("/api/launcher", { op: "remove", url: x.url })); draw(st); closeSheet(); } }) }, "Убрать"));
 }
@@ -592,7 +621,7 @@ async function setupCard() {
   if (!st || st.hidden || st.done === st.total) return null;
   const box = h("div");
   const open = (x) => (x.panel ? show(x.panel) : sheet(h("div", { class: "sheet-title" }, x.title), h("div", { class: "dim" }, x.hint), h("button", { class: "btn block", onclick: closeSheet }, "Понятно")));
-  const rows = st.steps.map((x) => li((x.done ? "✅ " : "▫️ ") + x.title, x.done ? null : x.hint, null, x.done ? null : () => open(x)));
+  const rows = st.steps.map((x) => li(x.title, x.done ? null : x.hint, x.done ? h("span", { class: "ok" }, icon("check")) : null, x.done ? null : () => open(x)));
   const hide = h("button", { class: "btn sm", style: "margin-top:8px", onclick: act(async () => { await post("/api/setup", { hidden: true }); box.remove(); }, "Скрыто. Вернуть: /setup в чате") }, T("Скрыть"));
   box.append(group(`${T("Начало работы")}: ${st.done} ${T("из")} ${st.total}`, ...rows), hide);
   return box;
@@ -602,22 +631,24 @@ async function viewHome(root) {
   const d = await get("/api/home");
   const sv = d.server && !d.server.error ? d.server : null;
   const problems = [];
-  if (!sv) problems.push("Нет данных о сервере");
+  let mood = new Date().getHours() < 6 ? "sleep" : "ok";
+  if (!sv) { problems.push("Нет данных о сервере"); mood = "lost"; }
   else {
     if (sv.failed.length) problems.push(sv.failed.length === 1 ? `Служба ${sv.failed[0]} не работает` : `Не работают службы: ${sv.failed.length}`);
     if (sv.temp != null && sv.temp >= 80) problems.push(`Жарко: ${Math.round(sv.temp)}°`);
     if (sv.disk != null && sv.disk >= 90) problems.push(`Диск заполнен на ${Math.round(sv.disk)}%`);
     if (sv.cpu != null && sv.cpu >= 90) problems.push(`Процессор занят на ${Math.round(sv.cpu)}%`);
+    if (problems.length) mood = sv.failed.length ? "bad" : (sv.temp >= 80 || sv.disk >= 90) ? "hot" : "busy";
   }
   const bits = [];
   if (d.reminders.length) bits.push(`Ближайшее напоминание: ${d.reminders[0].text}.`);
-  root.append(h("header", { class: "hero" },
+  root.append(h("button", { class: "uni " + (MOOD_TONE[mood] || ""), onclick: () => show("server"), "aria-label": "Открыть «Сервер»" }, face(mood),
     h("div", { class: "when" }, greet() + ", " + new Date().toLocaleDateString(LOCALE(), { weekday: "long", day: "numeric", month: "long" })),
-    h("h1", { class: problems.length ? "warn" : "" }, problems.length ? problems[0] : T("Всё в порядке")),
-    bits.length ? h("p", {}, bits.join(" ")) : null));
-  if (sv) root.append(h("button", { class: "card tiles mini", onclick: () => show("server"), "aria-label": "Открыть «Сервер»" },
-    tile("CPU", sv.cpu, pct(sv.cpu)), tile("Память", sv.ram, pct(sv.ram)), tile("Диск", sv.disk, pct(sv.disk)),
-    sv.temp != null ? tile("Темп.", sv.temp, Math.round(sv.temp) + "°", `var(--${sev(sv.temp, 70, 85)})`) : tile("Службы", sv.failed.length ? 100 : 0, sv.failed.length ? "сбой " + sv.failed.length : "ок")));
+    h("h2", {}, problems.length ? problems[0] : T("Всё в порядке")),
+    problems.length > 1 ? h("p", {}, problems.slice(1).join(". ") + ".") : bits.length ? h("p", {}, bits.join(" ")) : null,
+    sv ? h("div", { class: "tiles" },
+      tile("CPU", sv.cpu, pct(sv.cpu), INK), tile("Память", sv.ram, pct(sv.ram), INK), tile("Диск", sv.disk, pct(sv.disk), INK),
+      sv.temp != null ? tile("Темп.", sv.temp, Math.round(sv.temp) + "°", INK) : tile("Службы", sv.failed.length ? 100 : 0, sv.failed.length ? "сбой " + sv.failed.length : "ок", INK)) : null));
   const guide = await setupCard();
   if (guide) root.append(guide);
   root.append(await launcherBoard());
@@ -677,8 +708,8 @@ function sourcesEditor(path, st0, hint) {
     box.replaceChildren(
       card("Категории", h("div", { class: "chips" }, st.presets.map((p) => h("button", { class: "chip" + (p.active ? " on" : ""), "aria-pressed": String(p.active), onclick: apply({ op: "preset", key: p.key, on: !p.active }, failedNote) }, p.label))),
         h("div", { class: "dim small" }, hint || "Нажмите на категорию, чтобы включить или выключить её набор источников.")),
-      card(`Мои источники · ${st.feeds.length} из ${st.max}`,
-        ...(st.feeds.length ? st.feeds.map((f) => row(f.name, f.url.replace(/^https?:\/\//, ""), h("button", { class: "btn sm bad", "aria-label": "Убрать " + f.name, onclick: apply({ op: "remove", url: f.url }, "Убрано") }, "✕"))) : [h("div", { class: "empty" }, "Пока пусто — выберите категорию или добавьте ленту")]),
+      card(`Мои источники, ${st.feeds.length} из ${st.max}`,
+        ...(st.feeds.length ? st.feeds.map((f) => row(f.name, f.url.replace(/^https?:\/\//, ""), h("button", { class: "btn sm bad", "aria-label": "Убрать " + f.name, onclick: apply({ op: "remove", url: f.url }, "Убрано") }, icon("close")))) : [h("div", { class: "empty" }, "Пока пусто — выберите категорию или добавьте ленту")]),
         h("div", { class: "inline", style: "margin-top:12px" }, input, add),
         h("div", { class: "dim small" }, "Подойдёт ссылка на RSS или Atom ленту сайта.")));
   }
@@ -741,10 +772,10 @@ async function modulesCard() {
   const draw = (s) => {
     const rows = s.items.length
       ? s.items.map((m) => setRow(m.title, m.on ? (m.kind === "section" ? "Раздел включён" : "Работает") : "Выключен, настройки сохранены", sw(m.on, async (v) => { const r = await post("/api/modules", { id: m.id, on: v }); OFF = r.hidden || []; draw(r); })))
-      : [h("div", { class: "empty" }, "Пока ничего не подключено. Подключение — в чате: ⚙️ → 🧩 Приложения.")];
+      : [h("div", { class: "empty" }, "Пока ничего не подключено. Подключение — в чате: Настройки → Приложения.")];
     const fix = s.broken.length
       ? [h("div", { class: "dim small", style: "margin-top:12px" }, "Остановлены после падений: " + s.broken.map((b) => b.title).join(", ")),
-         h("button", { class: "btn", style: "margin-top:8px", onclick: act(async () => draw(await post("/api/repair", {})), "Перезапущено") }, "🔧 Починить")]
+         h("button", { class: "btn", style: "margin-top:8px", onclick: act(async () => draw(await post("/api/repair", {})), "Перезапущено") }, "Починить")]
       : [];
     box.replaceChildren(card("Модули", h("div", { class: "list inner" }, ...rows), ...fix));
   };
@@ -766,7 +797,7 @@ async function repairCard() {
     box.replaceChildren(card("Ремонт сервера", pin,
       h("div", { class: "chips" }, ...s.actions.map((a) => h("button", { class: "btn sm" + (a.danger ? " bad" : ""), onclick: run(a) }, a.title))),
       s.locked ? h("div", { class: "bad small" }, `Закрыто на ${Math.ceil(s.locked / 60)} мин после неверных PIN`) : null,
-      s.history.length ? h("div", { class: "list inner" }, ...s.history.map((x) => row((x.ok ? "✅ " : "❌ ") + x.action, x.detail))) : null));
+      s.history.length ? h("div", { class: "list inner" }, ...s.history.map((x) => row([h("span", { class: "dot " + (x.ok ? "ok" : "bad") }), x.action], x.detail))) : null));
   };
   draw(st);
   return box;
@@ -794,13 +825,13 @@ async function viewGuestHome(root) {
   const bits = [];
   if (val(rem)) bits.push(val(rem).length ? `Ближайшее напоминание: ${val(rem)[0].text}.` : "Напоминаний нет.");
   if (val(notes)) bits.push(`Заметок: ${val(notes).length}.`);
-  root.append(h("header", { class: "hero" },
+  root.append(h("header", { class: "uni" }, face("ok"),
     h("div", { class: "when" }, greet() + ", " + new Date().toLocaleDateString(LOCALE(), { weekday: "long", day: "numeric", month: "long" })),
-    h("h1", {}, me.name ? "Привет, " + me.name : "Привет"),
+    h("h2", {}, me.name ? "Привет, " + me.name : "Привет"),
     bits.length ? h("p", {}, bits.join(" ")) : null));
   const pills = [f.has("notes") ? ["note", "notes", "Заметка"] : null, f.has("reminders") ? ["remind", "bell", "Напоминание"] : null].filter(Boolean);
   if (pills.length) root.append(h("div", { class: "quick" }, ...pills.map(([k, ic, t]) => h("button", { class: "pill", onclick: () => quick(k) }, icon(ic), t))));
-  const trash = (path, id) => h("button", { class: "btn sm bad", "aria-label": "Удалить", onclick: act(async () => { await del(path + id); show("home"); }) }, "✕");
+  const trash = (path, id) => h("button", { class: "btn sm bad", "aria-label": "Удалить", onclick: act(async () => { await del(path + id); show("home"); }) }, icon("close"));
   if (f.has("reminders")) {
     const items = val(rem);
     root.append(items === null ? errCard("Напоминания", { error: rem.reason && rem.reason.message }) : group("Напоминания", ...(items.length ? items.map((x) => li(x.text, fmtDate(x.due_ts) + (x.rule_text ? ", " + x.rule_text : ""), trash("/api/reminders/", x.id))) : [li("Напоминаний нет", "Добавьте первое кнопкой выше")])));
@@ -830,7 +861,7 @@ async function viewAI(root) { root.append(chatCard()); }
 async function viewBackupPage(root) {
   root.append(fold("Бэкап", () => get("/api/backup"), (d) => ({
     sum: d.items.length ? `${fmtDate(d.items[0].ts)}, ${fmtBytes(d.items[0].size)}` : "копий нет",
-    body: [d.status && d.status.ok === false ? h("div", { class: "bad" }, "⚠️ " + d.status.error) : null,
+    body: [d.status && d.status.ok === false ? h("div", { class: "bad" }, "" + d.status.error) : null,
       ...d.items.map((b) => row(fmtDate(b.ts), null, h("span", { class: "dim" }, fmtBytes(b.size)))),
       h("button", { class: "btn", onclick: act(async () => { await post("/api/backup/now"); }, "Копия сохранена") }, "Сохранить сейчас"),
       h("div", { class: "dim small" }, "Восстановление — в боте: Настройки → Бэкап.")],
@@ -845,7 +876,7 @@ async function viewHome2(root) {
     items.forEach((e) => (groups[names[e.domain] || e.domain] = groups[names[e.domain] || e.domain] || []).push(e));
     box.replaceChildren(...Object.entries(groups).map(([g, list]) => group(g, ...list.map((e) =>
       e.can === "toggle" ? setRow(e.name, null, sw(e.on, async () => { const r = await post("/api/hass", { id: e.id }); e.state = r.state; e.on = r.state === "on"; }))
-      : e.can === "run" ? li(e.name, null, h("button", { class: "btn sm", onclick: act(() => post("/api/hass", { id: e.id }), "Запущено") }, "▶"))
+      : e.can === "run" ? li(e.name, null, h("button", { class: "btn sm", onclick: act(() => post("/api/hass", { id: e.id }), "Запущено") }, icon("play")))
       : li(e.name, null, h("b", {}, e.state + (e.unit ? " " + e.unit : "")))))));
     if (!items.length) box.replaceChildren(card(null, h("div", { class: "empty" }, "Home Assistant не вернул устройств.")));
   };
@@ -859,8 +890,8 @@ async function viewRules(root) {
   const draw = (st) => box.replaceChildren(
     st.items.length ? group(null, ...st.items.map((r) => setRow(r.text, `не чаще раза в ${r.cooldown} мин`, h("div", { class: "inline" },
       sw(r.on, async () => draw(await post("/api/rules", { op: "toggle", id: r.id }))),
-      h("button", { class: "btn sm bad", onclick: act(async () => draw(await post("/api/rules", { op: "remove", id: r.id })), "Удалено") }, "✕"))))) : card(null, h("div", { class: "empty" }, "Сценариев пока нет. Например: «Если диск выше 90 → написать мне» или «Если контейнер jellyfin не работает → перезапустить его».")),
-    h("button", { class: "btn primary block", onclick: () => addRule(st, draw) }, "＋ Новый сценарий"));
+      h("button", { class: "btn sm bad", onclick: act(async () => draw(await post("/api/rules", { op: "remove", id: r.id })), "Удалено") }, icon("close")))))) : card(null, h("div", { class: "empty" }, "Сценариев пока нет. Например: «Если диск выше 90 → написать мне» или «Если контейнер jellyfin не работает → перезапустить его».")),
+    h("button", { class: "btn primary block", onclick: () => addRule(st, draw) }, "Новый сценарий"));
   draw(await get("/api/rules"));
   root.append(box);
 }
@@ -881,14 +912,14 @@ function addRule(st, draw) {
 async function viewServers(root) {
   const box = h("div");
   const draw = (st) => {
-    const cards = st.items.map((a) => card((a.ok ? "🟢 " : "🔴 ") + a.name,
+    const cards = st.items.map((a) => card([h("span", { class: "dot " + (a.ok ? "ok" : "bad") }), a.name],
       a.ok ? h("div", { class: "tiles mini" }, tile("CPU", a.m.cpu, pct(a.m.cpu)), tile("Память", a.m.ram, pct(a.m.ram)), tile("Диск", a.m.disk, pct(a.m.disk)),
         a.m.temp != null ? tile("Темп.", a.m.temp, Math.round(a.m.temp) + "°", `var(--${sev(a.m.temp, 70, 85)})`) : tile("Работает", 0, fmtDur(a.m.uptime)))
         : h("div", { class: "bad small" }, a.error),
       h("div", { class: "list inner" }, setRow("Хранить копии бэкапов", st.pushed[a.name] ? "Последняя: " + st.pushed[a.name] : "Свежий бэкап отправляется сюда сам", sw(a.backups, async (v) => draw(await post("/api/servers", { op: "backups", name: a.name, on: v }))))),
       h("button", { class: "btn sm bad", style: "margin-top:8px", onclick: act(async () => { if (await confirmAsk(`Убрать ${a.name}?`)) draw(await post("/api/servers", { op: "remove", name: a.name })); }) }, "Убрать")));
     box.replaceChildren(...cards, st.items.length ? null : card(null, h("div", { class: "empty" }, "Других машин пока нет.")),
-      h("button", { class: "btn primary block", onclick: () => addServer(draw) }, "＋ Добавить машину"));
+      h("button", { class: "btn primary block", onclick: () => addServer(draw) }, "Добавить машину"));
   };
   draw(await get("/api/servers"));
   root.append(box);
@@ -931,7 +962,7 @@ async function viewModules(root) {
       row([m.name, " ", h("span", { class: "dim" }, m.version)], m.description || m.commands.map((c) => "/" + c.command).join(" "),
         sw(m.enabled, async (on) => { if (on && m.permissions.length && !(await confirmAsk("Модуль «" + m.name + "» получит права: " + m.permissions.map((p) => p.text).join(", ") + ". Код модуля работает внутри бота, включайте только то, чему доверяете. Включить?"))) throw new Error("Отменено"); const r = await post("/api/plugins", { id: m.id, on }); draw(r); box.prepend(restart); })),
       m.permissions.length ? h("div", { class: "dim" }, "Права: " + m.permissions.map((p) => p.text).join(", ")) : null,
-      m.error ? h("div", { class: "bad" }, m.error) : m.enabled && !m.loaded ? h("div", { class: "dim" }, "Включится после перезапуска") : m.loaded ? h("div", { class: "dim" }, "🟢 работает") : null));
+      m.error ? h("div", { class: "bad" }, m.error) : m.enabled && !m.loaded ? h("div", { class: "dim" }, "Включится после перезапуска") : m.loaded ? h("div", { class: "dim" }, "Работает") : null));
     box.replaceChildren(...(items.length ? items : [card(null, h("div", { class: "dim" }, "Модулей пока нет. Положите папку модуля (module.json и module.py) в " + d.dir + " и откройте этот экран снова. Пример — docs/MODULES.md."))]));
   }
   try { draw(await get("/api/plugins")); } catch (e) { box.replaceChildren(failure(e)); }
@@ -941,7 +972,7 @@ async function viewCommunity(root) {
   const box = h("div");
   const draw = (st) => box.replaceChildren(
     h("div", { class: "dim small", style: "margin:0 4px 10px" }, "Найденные на сервере приложения — сверху. Нет нужного? Шаблоны присылают в catalog/apps.json на GitHub."),
-    group(null, ...st.items.map((x) => li(x.icon + "  " + x.title, (x.found ? "🟢 найдено · " : "") + x.about, x.added ? h("span", { class: "dim" }, "на доске") : null,
+    group(null, ...st.items.map((x) => li(x.icon + "  " + x.title, (x.found ? "Найдено на сервере. " : "") + x.about, x.added ? h("span", { class: "dim" }, "на доске") : null,
       x.added ? null : () => addFrom(x, draw)))));
   draw(await get("/api/community"));
   root.append(box);
@@ -958,7 +989,7 @@ async function viewTools(root) {
     h("div", {}, "Пришлите боту в чате файл — он предложит, во что его превратить. Ничего открывать в панели не нужно."),
     h("div", { class: "dim small" }, "Файлы до 20 МБ. Фото лучше слать «как файл», чтобы не терять качество."),
     h("button", { class: "btn", onclick: () => { try { tg.close(); } catch (e) {} } }, "Перейти в чат")));
-  root.append(group("Что умею", ...d.kinds.map((k) => li(k.title, k.ops.length ? k.ops.join(" · ") : "на этом сервере пока нечего предложить"))));
+  root.append(group("Что умею", ...d.kinds.map((k) => li(k.title, k.ops.length ? k.ops.join(", ") : "на этом сервере пока нечего предложить"))));
   root.append(group("Сборка и скачивание", li("Собрать PDF", "Из нескольких фото и PDF, кнопка в меню «Инструменты»"), li("Скачать по ссылке", d.download ? "Звук или видео до 50 МБ" : "Не установлен yt-dlp")));
   root.append(group("Что установлено", ...d.caps.map((c) => li(c.name, c.what, h("b", { class: c.ok ? "ok" : "dim" }, c.ok ? "есть" : "нет")))));
   if (d.hint) root.append(card("Как поставить недостающее", h("code", { class: "mono" }, d.hint), h("div", { class: "dim small" }, "Выполните на сервере, потом откройте /doctor в боте.")));
@@ -982,7 +1013,7 @@ const subOn = (k) => !OFF.includes(k) && (!SUB_TILE[k] || has(SUB_TILE[k]));
 function connectSheet(t) {
   sheet(h("div", { class: "sheet-title" }, t.icon + " " + t.title),
     h("div", {}, "Проще всего из чата: напишите боту /connect. Я сам найду контейнер, спрошу адрес и ключ и проверю связь."),
-    h("div", { class: "dim small" }, "Нет приложения? В чате: 🧩 Приложения → Каталог поставит его из бота."),
+    h("div", { class: "dim small" }, "Нет приложения? В чате: Приложения → Каталог поставит его из бота."),
     h("div", { class: "dim small", style: "margin-top:10px" }, "Или вручную на сервере в .env, потом перезапуск бота:"),
     h("pre", { class: "log" }, t.needs.map((k) => k + "=…").join("\n")),
     h("button", { class: "btn block", onclick: closeSheet }, "Понятно"));
@@ -1018,6 +1049,7 @@ async function show(name) {
   window.scrollTo(0, 0);
 }
 let IS_GUEST = false;
+$("bell").prepend(icon("bell")); $("reload").append(icon("reload"));
 try { if (tg && tg.BackButton) tg.BackButton.onClick(() => { if (currentSub) show(IS_GUEST ? "home" : "more"); }); } catch (e) {}
 // 🔔 центр уведомлений: сообщения фоновых задач, которые бот присылал в чат
 const fmtWhen = (ts) => new Date(ts * 1000).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -1025,9 +1057,9 @@ function bellCount(n) { const b = $("bell-n"); b.hidden = !n; b.textContent = n 
 async function openInbox() {
   const st = await get("/api/inbox");
   const items = st.items.length
-    ? st.items.map((i) => h("div", { class: "note-i" + (i.unread ? " new" : "") + (i.critical ? " crit" : "") }, h("div", { class: "dim small" }, (i.critical ? "❗ " : "") + fmtWhen(i.ts)), h("div", { class: "nt" }, i.text)))
+    ? st.items.map((i) => h("div", { class: "note-i" + (i.unread ? " new" : "") + (i.critical ? " crit" : "") }, h("div", { class: "dim small" }, (i.critical ? "" : "") + fmtWhen(i.ts)), h("div", { class: "nt" }, i.text)))
     : [h("div", { class: "empty" }, "Пока тихо: здесь появятся уведомления фоновых задач.")];
-  sheet(h("div", { class: "sheet-title" }, "🔔 Уведомления"), h("div", { class: "list inner inbox" }, ...items),
+  sheet(h("div", { class: "sheet-title" }, "Уведомления"), h("div", { class: "list inner inbox" }, ...items),
     st.items.length ? h("button", { class: "btn sm bad", onclick: act(async () => { await post("/api/inbox", { op: "clear" }); $("sheet").hidden = true; bellCount(0); }, "Очищено") }, "Очистить") : null);
   if (st.unread) { await post("/api/inbox", { op: "read" }); bellCount(0); }
 }
