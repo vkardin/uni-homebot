@@ -1,80 +1,79 @@
 <!-- header:start -->
-<p align="center"><img src=".github/assets/banner-ru.png" alt="UNI: Домашний сервер отвечает в Telegram" width="100%"></p>
+<p align="center"><img src=".github/assets/banner-en.png" alt="UNI: Your home server answers in Telegram" width="100%"></p>
 
 <p align="center">
-<a href="https://github.com/vkardin/uni-homebot/releases/latest"><img src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/button-uni-homebot-download-ru.svg" height="46" alt="Скачать"></a>
-<a href="https://vkardin.github.io/uni-homebot/ru/"><img src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/button-uni-homebot-site-ru.svg" height="46" alt="Сайт"></a>
+<a href="https://github.com/vkardin/uni-homebot/releases/latest"><img src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/button-uni-homebot-download-en.svg" height="46" alt="Download"></a>
+<a href="https://vkardin.github.io/uni-homebot/"><img src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/button-uni-homebot-site-en.svg" height="46" alt="Website"></a>
 </p>
 
-<p align="center">Linux, Raspberry Pi, Docker · бесплатно · MIT</p>
+<p align="center">Linux, Raspberry Pi, Docker · free · MIT<br>
+<b>English</b> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a></p>
 <!-- header:end -->
 
-**UNI** показывает и ведёт ваш домашний сервер прямо в Telegram: приложения, мониторинг, новости и ремонт, в чате и в мини-приложении. У каждого свой бот на своём сервере.
+**UNI** shows and runs your home server right in Telegram: apps, monitoring, news and repairs, in the chat and in a Mini App. Like Homarr, but inside Telegram, and everyone has their own bot on their own server.
 
 <p align="center">
-<img src="docs/assets/screen-server.webp" width="23%" alt="Сервер">
-<img src="docs/assets/screen-news.webp" width="23%" alt="Новости">
-<img src="docs/assets/screen-money.webp" width="23%" alt="Деньги">
-<img src="docs/assets/screen-more.webp" width="23%" alt="Ещё">
+<img src="docs/assets/screen-server.webp" width="23%" alt="Server">
+<img src="docs/assets/screen-news.webp" width="23%" alt="News">
+<img src="docs/assets/screen-money.webp" width="23%" alt="Money">
+<img src="docs/assets/screen-more.webp" width="23%" alt="More">
 </p>
 
-> **English:** UNI is a Telegram bot and Mini App panel for your home server, like Homarr but inside Telegram.
-> Install it with the commands below, then set `LANGUAGE=en` or pick English in the panel (More → Settings).
-> Menus, commands and the main panel screens are translated, the rest is still Russian.
+## Install
 
-## Установка
-
-Скачайте архив из [последнего релиза](https://github.com/vkardin/uni-homebot/releases/latest) на сервер и выполните:
+Download the archive from the [latest release](https://github.com/vkardin/uni-homebot/releases/latest) to your server and run:
 
 ```bash
 tar xzf homebot-*.tar.gz
 sudo bash homebot/deploy/install.sh
 ```
 
-Скрипт спросит только токен бота. Владельцем станет тот, кто первым отправит боту `/start КОД`: код появится в журнале сервера. Для Docker добавьте `--docker`. Обновления приходят прямо из чата: отправьте боту архив релиза.
+The script asks only for the bot token. The owner is whoever first sends the bot `/start CODE`: the code appears in the server log. For Docker add `--docker`. Updates come right in the chat: send the bot the release archive.
 
-## Возможности
+For English set `LANGUAGE=en` in `.env` or pick it in the panel (More → Settings). Menus, commands and the main panel screens are translated, the rest is still Russian.
 
-- **Доска приложений.** Jellyfin, Radarr, Sonarr, qBittorrent, AdGuard и ваши ссылки одной сеткой.
-- **Подключение из чата.** Бот сам находит контейнеры, достаёт ключи и проверяет связь. Каталог ставит новые приложения в один тап.
-- **Модули.** Любую часть можно выключить, не потеряв настройки.
-- **Самовосстановление.** Упавшие задачи перезапускаются сами, опечатка в `.env` не роняет бота, в `/doctor` есть кнопка «Починить».
-- **Ремонт сервера по PIN.** Перезапуск служб и бота, перезагрузка. Выключен по умолчанию, у каждого действия есть журнал.
-- **Новости с пересказом.** До пяти новых за час, пересказывает локальная модель Ollama, без повторов.
-- **Центр уведомлений,** режим чтения, тихие часы, гости с правами по разделам.
-- **Мини-приложение** в светлой и тёмной теме Telegram: всё, что есть в чате, есть и в панели.
+## Features
 
-## Руководство
+- **App board.** Jellyfin, Radarr, Sonarr, qBittorrent, AdGuard and your own links in one grid.
+- **Connecting from the chat.** The bot finds the containers, gets the keys and checks the connection by itself. The catalogue installs new apps in one tap.
+- **Modules.** Any part can be turned off without losing its settings.
+- **Self-repair.** Failed tasks restart by themselves, a typo in `.env` does not bring the bot down, and `/doctor` has a repair button.
+- **Server repairs by PIN.** Restarting services and the bot, rebooting. Off by default, and every action is logged.
+- **News, retold.** Up to five new stories an hour, summarised by a local Ollama model, never repeated.
+- **Notification centre,** reading mode, quiet hours, and guests with rights per section.
+- **Mini App** in the light and dark Telegram theme: whatever the chat can do, the panel can too.
 
-Всё подробно, от ручной установки до каждого раздела бота, в [docs/GUIDE.md](docs/GUIDE.md):
+## Guide
 
-| Раздел | О чём |
+Everything in detail, from a manual install to every section of the bot, is in [docs/GUIDE.md](docs/GUIDE.md) (in Russian):
+
+| Section | About |
 | --- | --- |
-| [Установка на сервер](docs/GUIDE.md#установка-на-сервер) | Скрипт, Docker, вручную |
-| [Обновление](docs/GUIDE.md#обновление-одной-командой) | Одной командой или из чата |
-| [Возможности](docs/GUIDE.md#возможности) | Все разделы и команды |
-| [Веб-панель](docs/GUIDE.md#-веб-панель-40) | HTTPS через Tailscale, ссылки на приложения |
-| [Финансы](docs/GUIDE.md#-финансы-actual-budget) | Actual Budget |
-| [Безопасность](docs/GUIDE.md#безопасность) | Доступ, права, секреты |
-| [Как расширять](docs/GUIDE.md#как-расширять) | Свои разделы и сервисы |
+| [Installing on a server](docs/GUIDE.md#установка-на-сервер) | Script, Docker, by hand |
+| [Updating](docs/GUIDE.md#обновление-одной-командой) | One command or from the chat |
+| [Features](docs/GUIDE.md#возможности) | Every section and command |
+| [Web panel](docs/GUIDE.md#-веб-панель-40) | HTTPS through Tailscale, links to apps |
+| [Finances](docs/GUIDE.md#-финансы-actual-budget) | Actual Budget |
+| [Security](docs/GUIDE.md#безопасность) | Access, rights, secrets |
+| [Extending](docs/GUIDE.md#как-расширять) | Your own sections and services |
 
-## Участие
+## Contributing
 
-Как предложить исправление или перевод, написано в [CONTRIBUTING.md](CONTRIBUTING.md), планы в [ROADMAP.md](ROADMAP.md).
+How to suggest a fix or a translation is in [CONTRIBUTING.md](CONTRIBUTING.md), the plans are in [ROADMAP.md](ROADMAP.md).
 
-## Обратная связь и поддержка
+## Feedback and support
 
-- Ошибки и идеи: [GitHub Issues](https://github.com/vkardin/uni-homebot/issues)
-- Программа бесплатная. Если она вам помогает, её можно поддержать на [Ko-fi](https://ko-fi.com/vkardin) или [Donatello](https://donatello.to/vkardin). Звезда здесь тоже помогает.
+- Bugs and ideas: [GitHub Issues](https://github.com/vkardin/uni-homebot/issues)
+- The program is free. If it helps you, you can support it on [Ko-fi](https://ko-fi.com/vkardin) or [Donatello](https://donatello.to/vkardin). A star here helps too.
 
-## Лицензия
+## License
 
 [MIT](LICENSE) © vkardin
 
 <!-- project-family:start -->
-## Другие программы
+## More programs
 
-<p><a href="https://vkardin.github.io/video-glow/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-video-glow-ru.svg" alt="Video Glow: Мягкий свет вокруг видео в цвет кадра"></a><a href="https://vkardin.github.io/leveler/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-leveler-ru.svg" alt="Leveler: Диалоги слышно, взрывы не оглушают"></a><a href="https://vkardin.github.io/snapt/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-snapt-ru.svg" alt="Snapt: Скриншот одной клавишей, стрелки сразу поверх"></a><a href="https://vkardin.github.io/video-drift/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-video-drift-ru.svg" alt="Video Drift: Видео в окошке поверх всего остального"></a><a href="https://vkardin.github.io/koly/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-koly-ru.svg" alt="Коли Є: Когда выключат и когда включат свет"></a><a href="https://github.com/vkardin/porih"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-porih-ru.svg" alt="Поріг: Маршрут курьера до самой двери, с кодом домофона"></a><a href="https://vkardin.github.io/blackoutmode/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-blackoutmode-ru.svg" alt="BlackoutMode: Ноутбук доживает до конца отключения"></a><a href="https://vkardin.github.io/tukk/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-tukk-ru.svg" alt="Tukk: Встряхнул телефон, загорелся фонарик"></a><a href="https://vkardin.github.io/klokko/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-klokko-ru.svg" alt="Klokko: Спокойные часы, пока телефон заряжается"></a></p>
+<p><a href="https://vkardin.github.io/video-glow/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-video-glow-en.svg" alt="Video Glow: Soft light around the video, in the colours of the picture"></a><a href="https://vkardin.github.io/leveler/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-leveler-en.svg" alt="Leveler: You hear the dialogue, explosions don’t blast"></a><a href="https://vkardin.github.io/snapt/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-snapt-en.svg" alt="Snapt: A screenshot in one key, arrows right on top"></a><a href="https://vkardin.github.io/video-drift/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-video-drift-en.svg" alt="Video Drift: Video in a small window above everything else"></a><a href="https://vkardin.github.io/koly/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-koly-en.svg" alt="Коли Є: When the power goes off, and when it is back"></a><a href="https://github.com/vkardin/porih"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-porih-en.svg" alt="Поріг: A courier’s route right to the door, with the intercom code"></a><a href="https://vkardin.github.io/blackoutmode/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-blackoutmode-en.svg" alt="BlackoutMode: Your laptop lasts until the power is back"></a><a href="https://vkardin.github.io/tukk/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-tukk-en.svg" alt="Tukk: Shake the phone, the flashlight is on"></a><a href="https://vkardin.github.io/klokko/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-klokko-en.svg" alt="Klokko: A calm clock while your phone charges"></a></p>
 
-<p align="center"><a href="https://vkardin.github.io/ru/">Все программы</a> · <a href="https://github.com/vkardin">github.com/vkardin</a></p>
+<p align="center"><a href="https://vkardin.github.io/">All programs</a> · <a href="https://github.com/vkardin">github.com/vkardin</a></p>
 <!-- project-family:end -->
