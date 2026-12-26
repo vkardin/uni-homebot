@@ -148,8 +148,7 @@ def main_menu() -> InlineKeyboardMarkup:
 def server_menu() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     for text, action in (
-        ("📊 Состояние", MenuAction.STATUS),
-        ("📈 Графики", MenuAction.CHARTS),
+        ("📊 Состояние и графики", MenuAction.STATUS),
         ("🧩 Службы", MenuAction.SERVICES),
         ("🌐 Сеть", MenuAction.NETWORK),
         ("🛡 Безопасность", MenuAction.SECURITY),
@@ -159,7 +158,7 @@ def server_menu() -> InlineKeyboardMarkup:
     ):
         builder.button(text=text, callback_data=_menu(action))
     _back(builder)
-    builder.adjust(2, 2, 2, 2, 1)
+    builder.adjust(1, 2, 2, 2, 1)
     return builder.as_markup()
 
 
@@ -272,6 +271,7 @@ def tasks_kb(items: Sequence[TaskInfo]) -> InlineKeyboardMarkup:
     for item in items:
         mark = "🟢 вкл" if item.running else "⚪ выкл"
         builder.button(text=f"{item.title}: {mark}", callback_data=TaskCb(name=item.name))
+    builder.button(text="🌙 Ночной режим", callback_data=SetCb(sec=SetSection.NIGHT))
     builder.button(text="⬅️ Настройки", callback_data=SetCb(sec=SetSection.ROOT))
     builder.adjust(1)
     return builder.as_markup()
@@ -475,7 +475,7 @@ def translate_models_kb(models: Sequence[str], current: str) -> InlineKeyboardMa
     for index, name in enumerate(models):
         label = f"✅ {name}" if name == current else name
         builder.button(text=label[:60], callback_data=SetCb(sec=SetSection.TRANSLATE, act=SetAction.MODEL, idx=index))
-    builder.button(text="⬅️ Настройки", callback_data=SetCb(sec=SetSection.ROOT))
+    builder.button(text="⬅️ Настройки новостей", callback_data=SetCb(sec=SetSection.NEWS))
     builder.adjust(1)
     return builder.as_markup()
 
@@ -493,17 +493,13 @@ def news_kb() -> InlineKeyboardMarkup:
 def settings_kb() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="🗞 Новости", callback_data=SetCb(sec=SetSection.NEWS))
-    builder.button(text="📚 Источники новостей", callback_data=SetCb(sec=SetSection.FEEDS))
     builder.button(text="🔔 Уведомления", callback_data=_menu(MenuAction.TASKS))
-    builder.button(text="🤖 Модель ИИ", callback_data=_ollama(OllamaAction.MODELS))
-    builder.button(text="🌙 Ночной режим", callback_data=SetCb(sec=SetSection.NIGHT))
-    builder.button(text="🌐 Модель перевода", callback_data=SetCb(sec=SetSection.TRANSLATE))
-    builder.button(text="⬆️ Обновление", callback_data=UpdateCb(action=UpdateAction.INFO))
-    builder.button(text="💾 Бэкап", callback_data=BackupCb(action=BackupAction.HOME))
-    builder.button(text="👥 Доступ", callback_data=AccessCb(action=AccessAction.LIST))
     builder.button(text="🧩 Приложения", callback_data=TileCb(action=TileAction.LIST))
+    builder.button(text="👥 Доступ", callback_data=AccessCb(action=AccessAction.LIST))
+    builder.button(text="💾 Бэкап", callback_data=BackupCb(action=BackupAction.HOME))
+    builder.button(text="⬆️ Обновление", callback_data=UpdateCb(action=UpdateAction.INFO))
     _back(builder)
-    builder.adjust(2, 2, 2, 2, 2, 1)
+    builder.adjust(2, 2, 2, 1)
     return builder.as_markup()
 
 
@@ -515,7 +511,7 @@ def night_kb(night: NightPrefs) -> InlineKeyboardMarkup:
     )
     if night.enabled:
         builder.button(text=f"🕰 {night.label} — сменить", callback_data=SetCb(sec=SetSection.NIGHT, act=SetAction.QUIET_RANGE))
-    builder.button(text="⬅️ Настройки", callback_data=SetCb(sec=SetSection.ROOT))
+    builder.button(text="⬅️ Уведомления", callback_data=_menu(MenuAction.TASKS))
     builder.adjust(1)
     return builder.as_markup()
 
@@ -538,10 +534,11 @@ def news_settings_kb(p: NewsPrefs) -> InlineKeyboardMarkup:
         text="📌 Одно сообщение на день" if p.mode == "day" else "🔔 Новое сообщение каждый раз", callback_data=s(SetAction.MODE)
     )
     builder.button(text=f"{_on(p.fetch_articles)} Читать статью, если нет описания", callback_data=s(SetAction.ARTICLES))
+    builder.button(text="🌐 Модель перевода", callback_data=SetCb(sec=SetSection.TRANSLATE))
     builder.button(text="📚 Источники", callback_data=SetCb(sec=SetSection.FEEDS))
     builder.button(text="⬅️ Настройки", callback_data=SetCb(sec=SetSection.ROOT))
     builder.button(text="🗞 К новостям", callback_data=_menu(MenuAction.NEWS))
-    builder.adjust(1, 2, 2, 1, 1, 1, 1, 1, 1, 2)
+    builder.adjust(1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 2)
     return builder.as_markup()
 
 

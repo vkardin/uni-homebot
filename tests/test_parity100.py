@@ -18,7 +18,6 @@ PANEL_SUBS |= set(re.findall(r",\s*(\w+): \[\"", APP_JS[APP_JS.index("const SUBS
 
 # раздел панели (SUBS в app.js) → команда в чате
 PARITY = {
-    "settings": "settings",
     "tools": "tools",
     "movies": "movies",
     "sites": "sites",
@@ -32,6 +31,23 @@ PARITY = {
     "notes": "notes",
     "ai": "ollama",
     "backup": "backup",
+    "news": "news",
+    "money": "money",
+    "containers": "docker",
+    "srvapps": "apps",
+    "services": "services",
+    "processes": "top",
+    "charts": "report",
+    "logs": "logs",
+    "power": "power",
+    "mailing": "settings",
+    "sources": "settings",
+    "alerts": "tasks",
+    "limits": "settings",
+    "connect": "connect",
+    "visible": "modules",
+    "general": "settings",
+    "about": "update",
 }
 # основные вкладки панели → команда и API
 TABS = {"server": ("status", "/api/overview"), "news": ("news", "/api/news"), "money": ("money", "/api/finance")}

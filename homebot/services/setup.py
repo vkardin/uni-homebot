@@ -40,18 +40,18 @@ def steps(settings: Settings, apps: Apps, news_feeds: list[str] | tuple[str, ...
             bool(settings.web_enabled and settings.web_url),
             "На сервере: sudo bash deploy/update.sh — он включит Tailscale Serve и пропишет WEB_URL",
         ),
-        Step("timezone", tr("Часовой пояс"), tz_set, f"Сейчас {settings.timezone}. Задаётся в Настройках", "more/settings"),
-        Step(
-            "weather", tr("Погода для вашего города"), settings.weather_enabled, tr("Укажите координаты в Настройках"), "more/settings"
-        ),
+        Step("timezone", tr("Часовой пояс"), tz_set, f"Сейчас {settings.timezone}. Задаётся в Настройках", "general"),
+        Step("weather", tr("Погода для вашего города"), settings.weather_enabled, tr("Укажите координаты в Настройках"), "general"),
         Step(
             "news",
             tr("Источники новостей"),
             bool(news_feeds or settings.feeds),
             tr("Выберите подборки или добавьте свои ленты"),
-            "more/settings",
+            "sources",
         ),
-        Step("apps", tr("Подключено хотя бы одно приложение"), bool(connected), tr("В чате: /connect — найду контейнеры сам"), "more"),
+        Step(
+            "apps", tr("Подключено хотя бы одно приложение"), bool(connected), tr("В чате: /connect — найду контейнеры сам"), "connect"
+        ),
     ]
 
 

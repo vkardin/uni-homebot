@@ -35,6 +35,7 @@ const ICONS = {
   film: [["rect", { x: 3, y: 4, width: 18, height: 16, rx: 2 }], ["path", { d: "M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5" }]],
   wallet: [["rect", { x: 3, y: 6, width: 18, height: 14, rx: 2 }], ["path", { d: "M3 10h18M16.5 14.5h.01" }]],
   news: [["rect", { x: 4, y: 4, width: 16, height: 16, rx: 2 }], ["path", { d: "M8 9h8M8 13h8M8 17h4" }]],
+  grid: [["rect", { x: 4, y: 4, width: 6.5, height: 6.5, rx: 1.5 }], ["rect", { x: 13.5, y: 4, width: 6.5, height: 6.5, rx: 1.5 }], ["rect", { x: 4, y: 13.5, width: 6.5, height: 6.5, rx: 1.5 }], ["rect", { x: 13.5, y: 13.5, width: 6.5, height: 6.5, rx: 1.5 }]],
   more: [["circle", { cx: 5, cy: 12, r: 1.4 }], ["circle", { cx: 12, cy: 12, r: 1.4 }], ["circle", { cx: 19, cy: 12, r: 1.4 }]],
   notes: [["path", { d: "M6 3h9l3 3v15H6z" }], ["path", { d: "M9 12h6M9 16h6" }]],
   bell: [["path", { d: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z" }], ["path", { d: "M10 21h4" }]],
@@ -81,6 +82,13 @@ const TR = {
   "Заметки": ["Notes", "Нотатки"], "Быстрые записи": ["Quick notes", "Швидкі записи"],
   "Спросить ИИ": ["Ask the assistant", "Запитати асистента"], "Локальная модель на сервере": ["Local model on the server", "Локальна модель на сервері"],
   "Бэкап и статистика": ["Backup and stats", "Бекап і статистика"], "Копии данных бота": ["Copies of bot data", "Копії даних бота"],
+  "Разделы": ["Sections", "Розділи"], "Курс P2P": ["P2P rate", "Курс P2P"], "Контейнеры": ["Containers", "Контейнери"], "Службы": ["Services", "Служби"], "Процессы": ["Processes", "Процеси"],
+  "Графики и отчёт": ["Charts and report", "Графіки та звіт"], "Журналы": ["Logs", "Журнали"], "Питание и ремонт": ["Power and repair", "Живлення та ремонт"], "Другие машины": ["Other machines", "Інші машини"],
+  "Рассылка": ["Digest", "Розсилка"], "Источники": ["Sources", "Джерела"], "Что присылать": ["What to send", "Що надсилати"], "Пороги тревог": ["Alert limits", "Пороги тривог"], "Сценарии": ["Scenarios", "Сценарії"],
+  "Подключения": ["Connections", "Підключення"], "Показать и скрыть": ["Show and hide", "Показати та сховати"], "Свои модули": ["Own modules", "Власні модулі"], "Каталог": ["Catalogue", "Каталог"],
+  "Общие": ["General", "Загальні"], "Люди": ["People", "Люди"], "Бэкап": ["Backup", "Бекап"], "О боте": ["About", "Про бота"], "Дом": ["Home devices", "Дім"], "Сегодня": ["Today", "Сьогодні"],
+  "Что работает": ["What is running", "Що працює"], "Если что-то не так": ["If something is wrong", "Якщо щось не так"], "Управление": ["Control", "Керування"], "Уведомления": ["Notifications", "Сповіщення"],
+  "Приложения и разделы": ["Apps and sections", "Застосунки та розділи"], "Бот": ["Bot", "Бот"], "Поиск": ["Search", "Пошук"], "Добавить": ["Add", "Додати"],
   "Всё в порядке": ["All good", "Усе гаразд"], "Приложения": ["Apps", "Застосунки"], "Ссылка": ["Link", "Посилання"],
   "Начало работы": ["Getting started", "Початок роботи"], "из": ["of", "з"], "Скрыть": ["Hide", "Сховати"],
   "Доброй ночи": ["Good night", "Доброї ночі"], "Доброе утро": ["Good morning", "Доброго ранку"], "Добрый день": ["Good afternoon", "Доброго дня"], "Добрый вечер": ["Good evening", "Доброго вечора"],
@@ -213,13 +221,20 @@ let timers = [];
 function every(fn, ms) { timers.push(setInterval(fn, ms)); }
 function clearTimers() { timers.forEach(clearInterval); timers = []; }
 
+const dots = (state) => h("span", { class: "dot " + (state === "active" ? "ok" : state === "failed" ? "bad" : "warn") });
 async function viewServer(root) {
-  const top = h("div"), svcBox = h("div"), histBox = h("div");
-  root.append(top, histBox, svcBox);
+  const top = h("div"), facts = {};
+  const fact = (k) => (facts[k] = h("span", { class: "fact" }));
+  const go = (k) => (subOn(k) ? li(T(SUBS[k][1]), T(SUBS[k][2]), fact(k), () => show(k)) : null);
+  root.append(top,
+    group("Что работает", go("containers"), go("srvapps"), go("services"), go("processes")),
+    group("Если что-то не так", go("charts"), go("logs")),
+    group("Управление", go("power"), go("servers")));
+  const put = (k, text, bad) => { if (facts[k]) { facts[k].textContent = text; facts[k].classList.toggle("bad", !!bad); } };
   async function refresh() {
     let o;
     try { o = await get("/api/overview"); } catch (e) { top.replaceChildren(failure(e)); return; }
-    $("host").textContent = `${o.host}, v${o.version}`;
+    $("host").textContent = o.host;
     const sy = o.system;
     if (sy) {
       const disk = (sy.disks || []).slice().sort((a, b) => b.percent - a.percent)[0];
@@ -227,29 +242,44 @@ async function viewServer(root) {
         tile("CPU", sy.cpu_percent, pct(sy.cpu_percent), INK), tile("Память", sy.ram_percent, pct(sy.ram_percent), INK),
         disk ? tile("Диск " + disk.mountpoint, disk.percent, pct(disk.percent), INK) : null,
         sy.temperature ? tile("Темп.", sy.temperature.current, Math.round(sy.temperature.current) + "°", INK) : null),
-        h("div", { class: "row" }, h("div", { class: "grow dim" }, "Работает " + fmtDur(sy.uptime_sec) + (sy.load_avg ? ", нагрузка " + sy.load_avg.map((x) => x.toFixed(2)).join(" / ") : "") + `, ${sy.cpu_threads} потоков`),
-          o.spark.length > 2 ? spark(o.spark.map((p) => p.cpu)) : null)));
+        h("div", { class: "row" }, h("div", { class: "grow dim" }, "Работает " + fmtDur(sy.uptime_sec)), o.spark.length > 2 ? spark(o.spark.map((p) => p.cpu)) : null)));
     }
-    svcBox.replaceChildren(
-      card("Службы", ...(o.services.error ? [h("div", { class: "bad" }, o.services.error)] : o.services.map((u) =>
-        row([h("span", { class: "dot " + (u.active_state === "active" ? "ok" : u.active_state === "failed" ? "bad" : "warn") }), " ", u.name], u.error || `${u.active_state}${u.sub_state ? ", " + u.sub_state : ""}`,
-          o.restartable.includes(u.name) ? h("button", { class: "btn sm", onclick: act(async () => { if (!(await confirmAsk("Перезапустить " + u.name + "?"))) return; const r = await post("/api/services/restart", { unit: u.name }); if (!r.ok) throw new Error(r.message); return r; }, "Перезапущено") }, icon("reload")) : null)))),
-      o.tasks.length ? card("Уведомления и фоновые задачи", ...o.tasks.map((t) => row(t.title, t.description, sw(t.running, async (on) => { const r = await post("/api/tasks/toggle", { name: t.name }); if (r.running !== on) throw new Error("Не переключилось"); })))) : null,
-      o.power_enabled ? card("Питание", h("div", { class: "inline" },
-        h("button", { class: "btn", onclick: act(async () => { if (await confirmAsk("Перезагрузить сервер?")) await post("/api/power", { action: "reboot", confirm: true }); }, "Команда отправлена") }, "Перезагрузка"),
-        h("button", { class: "btn bad", onclick: act(async () => { if (await confirmAsk("ВЫКЛЮЧИТЬ сервер? Включить его удалённо будет нельзя.")) await post("/api/power", { action: "poweroff", confirm: true }); }, "Команда отправлена") }, "Выключить"))) : null);
+    if (!o.services.error) { const down = o.services.filter((u) => u.active_state !== "active"); put("services", down.length ? `не работают: ${down.length}` : `${o.services.length} в порядке`, down.length); }
   }
-  await refresh(); every(() => { if (!svcBox.contains(document.activeElement)) refresh(); }, 6000);
-  // история
+  await refresh(); every(refresh, 6000);
+  if (subOn("containers")) get("/api/docker").then((l) => { const n = l.filter((c) => c.problem || c.state !== "running").length; put("containers", n ? `с проблемой: ${n}` : `${l.length} в порядке`, n); }).catch(() => put("containers", "нет связи", true));
+}
+async function viewContainers(root) { root.append(await dockerCard()); }
+async function viewSrvApps(root) { root.append(await appsCards()); }
+async function viewLogs(root) { root.append(await logsCard()); }
+async function viewProcesses(root) {
+  root.append(await section(null, () => get("/api/top"), (list) => list.map((p) => row(p.name, `PID ${p.pid}`, h("span", { class: "dim" }, fmtBytes(p.rss) + ", " + num(p.mem_percent, 1) + "%")))));
+}
+async function viewServices(root) {
+  const o = await get("/api/overview");
+  root.append(card(null, ...(o.services.error ? [h("div", { class: "bad" }, o.services.error)] : o.services.map((u) =>
+    row([dots(u.active_state), " ", u.name], u.error || `${u.active_state}${u.sub_state ? ", " + u.sub_state : ""}`,
+      o.restartable.includes(u.name) ? h("button", { class: "btn sm", "aria-label": "Перезапустить " + u.name, onclick: act(async () => { if (!(await confirmAsk("Перезапустить " + u.name + "?"))) return; const r = await post("/api/services/restart", { unit: u.name }); if (!r.ok) throw new Error(r.message); return r; }, "Перезапущено") }, icon("reload")) : null)))));
+}
+async function viewPower(root) {
+  const o = await get("/api/overview");
+  root.append(card("Питание", o.power_enabled ? h("div", { class: "inline" },
+    h("button", { class: "btn", onclick: act(async () => { if (await confirmAsk("Перезагрузить сервер?")) await post("/api/power", { action: "reboot", confirm: true }); }, "Команда отправлена") }, "Перезагрузить"),
+    h("button", { class: "btn bad", onclick: act(async () => { if (await confirmAsk("ВЫКЛЮЧИТЬ сервер? Включить его удалённо будет нельзя.")) await post("/api/power", { action: "poweroff", confirm: true }); }, "Команда отправлена") }, "Выключить"))
+    : h("div", { class: "dim small" }, "Выключено. Включается на сервере: POWER_ENABLED=true в .env.")), await repairCard());
+}
+async function viewCharts(root) {
+  const histBox = h("div"); root.append(histBox);
+  const names = { "6h": "6 ч", "24h": "24 ч", "7d": "7 дн" };
   let period = "24h";
+  const chips = () => h("div", { class: "chips" }, Object.keys(names).map((p) => h("button", { class: "chip" + (p === period ? " on" : ""), onclick: () => { period = p; hist(); } }, names[p])));
   async function hist() {
-    histBox.replaceChildren(card("История", h("div", { class: "chips" }, ["6h", "24h", "7d"].map((p) => h("button", { class: "chip" + (p === period ? " on" : ""), onclick: () => { period = p; hist(); } }, p === "6h" ? "6 ч" : p === "24h" ? "24 ч" : "7 дн"))), loading()));
+    histBox.replaceChildren(card("История", chips(), loading()));
     try {
       const d = await get("/api/history?period=" + period);
       const pts = (k) => d.rows.filter((r) => r[k] != null).map((r) => [r.ts, r[k]]);
       const st = d.stats;
-      histBox.replaceChildren(card("История",
-        h("div", { class: "chips" }, ["6h", "24h", "7d"].map((p) => h("button", { class: "chip" + (p === period ? " on" : ""), onclick: () => { period = p; hist(); } }, p === "6h" ? "6 ч" : p === "24h" ? "24 ч" : "7 дн"))),
+      histBox.replaceChildren(card("История", chips(),
         lineChart([{ name: "CPU %", color: "var(--neon)", points: pts("cpu") }, { name: "RAM %", color: "var(--pink)", points: pts("ram") }], { minY: 0, maxY: 100, fmtY: (v) => Math.round(v) + "%" }),
         pts("temp").length ? lineChart([{ name: "Температура °C", color: "var(--warn)", points: pts("temp") }], { height: 140, fmtY: (v) => Math.round(v) + "°" }) : null,
         st ? h("div", { class: "dim" }, `CPU ср. ${pct(st.cpu_avg)} / макс ${pct(st.cpu_max)}, RAM ср. ${pct(st.ram_avg)} / макс ${pct(st.ram_max)}` + (st.temp_max != null ? `, темп. макс ${Math.round(st.temp_max)}°` : "")) : null));
@@ -257,10 +287,6 @@ async function viewServer(root) {
   }
   hist();
   root.append(reportCard());
-  root.append(
-    has("docker") ? await dockerCard() : null, await appsCards(),
-    fold("Процессы", () => get("/api/top"), (list) => ({ sum: list.length ? list[0].name : "", body: list.map((p) => row(p.name, `PID ${p.pid}`, h("span", { class: "dim" }, fmtBytes(p.rss) + ", " + num(p.mem_percent, 1) + "%"))) })),
-    await logsCard());
 }
 
 // 📈 9.3: отчёт за неделю, месяц, год (часовые итоги, сравнение с прошлым периодом)
@@ -288,14 +314,14 @@ function reportCard() {
 }
 
 async function dockerCard() {
-  const box = card("Docker", loading());
+  const box = card(null, loading());
   const load = async () => {
     try {
       const list = await get("/api/docker");
-      box.replaceChildren(h("h3", {}, "Docker", h("small", {}, list.length + " контейнеров")), ...list.map((c) =>
+      box.replaceChildren(...list.map((c) =>
         row([h("span", { class: "dot " + (c.state === "running" && !c.problem ? "ok" : c.state === "running" ? "warn" : "bad") }), " ", c.name], c.problem || c.status,
           h("span", {}, h("button", { class: "btn sm", onclick: () => showLogs(c.name) }, icon("log")), " ", h("button", { class: "btn sm", onclick: act(async () => { if (!(await confirmAsk("Перезапустить " + c.name + "?"))) return; const r = await post("/api/docker/restart", { name: c.name }); if (!r.ok) throw new Error(r.message); load(); }, "Перезапущен") }, icon("reload"))))));
-    } catch (e) { box.replaceChildren(h("h3", {}, "Docker"), h("div", { class: "dim" }, e.message)); }
+    } catch (e) { box.replaceChildren(h("div", { class: "dim" }, e.message)); }
   };
   async function showLogs(name) {
     sheet(h("h3", {}, name), loading());
@@ -305,10 +331,13 @@ async function dockerCard() {
 }
 
 async function logsCard() {
-  return fold("Журналы служб", () => get("/api/logs"), (first) => {
+  return section(null, () => get("/api/logs"), (first) => {
     const sel = h("select", {}, first.units.map((u) => h("option", { value: u }, u)));
-    const out = h("pre", { class: "log" }, "Выберите службу и нажмите «Показать»");
-    return { sum: first.units.length + " служб", body: [h("div", { class: "inline" }, sel, h("button", { class: "btn", onclick: act(async () => { const r = await get(`/api/logs?unit=${encodeURIComponent(sel.value)}&lines=80`); out.textContent = r.error || r.text || "пусто"; out.scrollTop = out.scrollHeight; }) }, "Показать")), out] };
+    const out = h("pre", { class: "log", style: "margin-top:12px;max-height:60vh" }, "Загружаю…");
+    const read = async () => { const r = await get(`/api/logs?unit=${encodeURIComponent(sel.value)}&lines=80`); out.textContent = r.error || r.text || "пусто"; out.scrollTop = out.scrollHeight; };
+    sel.addEventListener("change", () => read().catch((e) => toast(e.message, true)));
+    if (first.units.length) read().catch((e) => (out.textContent = e.message));
+    return [h("div", { class: "inline" }, sel, h("button", { class: "btn", "aria-label": "Обновить", onclick: act(read) }, icon("reload"))), out];
   });
 }
 
@@ -344,7 +373,7 @@ function adguardCard(d) {
 }
 function speedCard(d) {
   if (d.error) return errCard("Speedtest", d);
-  return card("Speedtest", d ? h("div", { class: "grid g4" }, h("div", {}, h("div", { class: "big ok" }, num(d.download_mbps, 0)), h("div", { class: "dim" }, "приём, Мбит/с")), h("div", {}, h("div", { class: "big" }, num(d.upload_mbps, 0)), h("div", { class: "dim" }, "отдача, Мбит/с")), h("div", {}, h("div", { class: "big" }, num(d.ping_ms, 0)), h("div", { class: "dim" }, "пинг, мс"))) : h("div", { class: "empty" }, "Замеров нет"),
+  return card("Speedtest", d ? h("div", { class: "grid g4" }, h("div", {}, h("div", { class: "big ok" }, num(d.download_mbps, 0)), h("div", { class: "dim" }, "приём")), h("div", {}, h("div", { class: "big" }, num(d.upload_mbps, 0)), h("div", { class: "dim" }, "отдача")), h("div", {}, h("div", { class: "big" }, num(d.ping_ms, 0)), h("div", { class: "dim" }, "пинг, мс")), h("div", { class: "dim small", style: "grid-column:1/-1" }, "Скорость в Мбит/с")) : h("div", { class: "empty" }, "Замеров нет"),
     h("button", { class: "btn", onclick: act(() => post("/api/speedtest/run"), "Замер запущен — результат через минуту") }, "Новый замер"));
 }
 function jellyCard(d) {
@@ -493,11 +522,11 @@ async function viewMoney(root) {
 
 // ---------------------------------------------------------------- 🗞 НОВОСТИ
 async function viewNews(root) {
-  if (!IS_GUEST) root.append(group(null, li("Категории и источники", "Настроить, что приходит в новости", null, () => show("more/settings"))));
+  if (!IS_GUEST) root.append(h("div", { class: "chips" }, h("button", { class: "chip", onclick: () => show("sources") }, "Источники"), h("button", { class: "chip", onclick: () => show("mailing") }, "Расписание и пересказ")));
   root.append(await section(null, () => get("/api/news"), (items) => items.length ? items.map((n) => h("article", { class: "news" },
     h("div", { class: "meta" }, `${n.feed}, ${fmtDate(n.sent_ts)}`),
     h("div", { class: "head" }, /^https?:\/\//.test(n.link || "") ? h("a", { href: n.link, onclick: (e) => { e.preventDefault(); reader(n.link, n.title); } }, n.title) : n.title),
-    n.text ? h("div", { class: "sum" }, n.text) : null)) : [h("div", { class: "empty" }, IS_GUEST ? "Пока ничего не присылал" : "Пока ничего не присылал. Выберите подборки или добавьте свои ленты в «Категории и источники» выше, и новости начнут приходить по расписанию.")]));
+    n.text ? h("div", { class: "sum" }, n.text) : null)) : [h("div", { class: "empty" }, IS_GUEST ? "Пока ничего не присылал" : "Пока ничего не присылал. Выберите подборки или добавьте свои ленты в «Источниках» выше, и новости начнут приходить по расписанию.")]));
 }
 
 // 📖 Режим чтения: статья открывается внутри панели (текстом), оригинал — во встроенном браузере Telegram
@@ -532,25 +561,27 @@ function chatCard() {
     try { const r = await post("/api/chat", { messages: history }); history.push({ role: "assistant", content: r.reply }); wait.className = "bubble bot"; wait.textContent = r.reply; } catch (e) { wait.className = "bubble bot bad"; wait.textContent = "" + e.message; history.pop(); }
   });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.nextSibling.click(); });
-  return card("Спросить ИИ", mode, log, h("div", { class: "inline" }, input, h("button", { class: "btn", onclick: send, "aria-label": "Отправить" }, icon("send"))));
+  return card(null, mode, log, h("div", { class: "inline" }, input, h("button", { class: "btn", onclick: send, "aria-label": "Отправить" }, icon("send"))));
 }
-async function remindersCard() {
-  const box = card("Напоминания", loading()), text = h("input", { placeholder: "завтра 9:00 оплатить, каждый пн 9:00 планёрка" });
+async function remindersCard(bare) {
+  const head = (n) => (bare ? (n ? null : h("div", { class: "empty" }, "Пока нет. Напишите первое ниже.")) : h("h3", {}, "Напоминания", n ? null : h("small", {}, "пока нет")));
+  const box = card(null, loading()), text = h("input", { placeholder: "завтра 9:00 оплатить, каждый пн 9:00 планёрка" });
   async function load() {
     try {
       const items = await get("/api/reminders");
-      box.replaceChildren(h("h3", {}, "Напоминания", items.length ? null : h("small", {}, "пока нет")), ...(items.length ? items.map((r) => row(r.text, fmtDate(r.due_ts) + (r.rule_text ? ", " + r.rule_text : ""), h("button", { class: "btn sm bad", onclick: act(async () => { await del("/api/reminders/" + r.id); load(); }) }, icon("close")))) : []),
+      box.replaceChildren(head(items.length), ...(items.length ? items.map((r) => row(r.text, fmtDate(r.due_ts) + (r.rule_text ? ", " + r.rule_text : ""), h("button", { class: "btn sm bad", onclick: act(async () => { await del("/api/reminders/" + r.id); load(); }) }, icon("close")))) : []),
         h("div", { class: "inline", style: "margin-top:10px" }, text, h("button", { class: "btn", onclick: act(async () => { const r = await post("/api/reminders", { text: text.value }); text.value = ""; load(); return r; }, (r) => "Напомню " + fmtDate(r.due)) }, icon("plus"))));
     } catch (e) { box.replaceChildren(h("h3", {}, "Напоминания"), h("div", { class: "bad" }, e.message)); }
   }
   await load(); return box;
 }
-async function notesCard() {
-  const box = card("Заметки", loading()), text = h("textarea", { placeholder: "Новая заметка" });
+async function notesCard(bare) {
+  const head = (n) => (bare ? (n ? null : h("div", { class: "empty" }, "Пока нет. Напишите первую ниже.")) : h("h3", {}, "Заметки", n ? null : h("small", {}, "пока нет")));
+  const box = card(null, loading()), text = h("textarea", { placeholder: "Новая заметка" });
   async function load() {
     try {
       const items = await get("/api/notes");
-      box.replaceChildren(h("h3", {}, "Заметки", items.length ? null : h("small", {}, "пока нет")), ...(items.length ? items.map((n) => row(n.text, fmtDate(n.ts), h("button", { class: "btn sm bad", onclick: act(async () => { await del("/api/notes/" + n.id); load(); }) }, icon("close")))) : []),
+      box.replaceChildren(head(items.length), ...(items.length ? items.map((n) => row(n.text, fmtDate(n.ts), h("button", { class: "btn sm bad", onclick: act(async () => { await del("/api/notes/" + n.id); load(); }) }, icon("close")))) : []),
         text, h("button", { class: "btn", style: "margin-top:8px", onclick: act(async () => { await post("/api/notes", { text: text.value }); text.value = ""; load(); }, "Сохранено") }, "Сохранить"));
     } catch (e) { box.replaceChildren(h("h3", {}, "Заметки"), h("div", { class: "bad" }, e.message)); }
   }
@@ -560,7 +591,7 @@ async function notesCard() {
 // ---------------------------------------------------------------- 🏠 ГЛАВНАЯ
 const greet = () => { const hr = new Date().getHours(); return T(hr < 5 ? "Доброй ночи" : hr < 12 ? "Доброе утро" : hr < 18 ? "Добрый день" : "Добрый вечер"); };
 const plural = (n, a, b, c) => { const m = n % 100, k = n % 10; return n + " " + (m > 10 && m < 20 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c); };
-const group = (title, ...rows) => h("section", { class: "grp" }, title ? h("h4", {}, title) : null, h("div", { class: "list" }, ...rows));
+const group = (title, ...rows) => h("section", { class: "grp" }, title ? h("h4", {}, T(title)) : null, h("div", { class: "list" }, ...rows));
 const li = (main, sub, right, go) => h(go ? "button" : "div", { class: "li" + (go ? " tap" : ""), onclick: go || null }, h("div", { class: "grow" }, h("div", { class: "t" }, main), sub ? h("div", { class: "s" }, sub) : null), right || null, go ? icon("chev") : null);
 
 function quick(kind) {
@@ -591,7 +622,7 @@ async function launcherBoard() {
     const groups = {};
     st.links.forEach((x) => (groups[x.group || ""] = groups[x.group || ""] || []).push(x));
     const named = Object.keys(groups).filter((g) => g);
-    box.replaceChildren(h("h4", {}, T("Приложения")), h("div", { class: "apps" }, ...st.apps.map((x) => app(x, x.id)), ...(groups[""] || []).map(link), add),
+    box.replaceChildren(h("h4", {}, T("Приложения")), h("div", { class: "apps" }, ...st.apps.map((x) => app(x, x.id)), ...(groups[""] || []).map(link), (st.apps.length + (groups[""] || []).length) % 4 || !st.apps.length ? add : null),
       ...named.flatMap((g) => [h("h4", { style: "margin-top:14px" }, g), h("div", { class: "apps" }, ...groups[g].map(link))]));
   };
   const st = await get("/api/launcher").catch(() => ({ apps: [], links: [] }));
@@ -627,6 +658,12 @@ async function setupCard() {
   return box;
 }
 
+// «+» в шапке: одно место, где добавляют новое
+const addKinds = () => [has("finance") ? ["spend", "wallet", "Трата"] : null, subOn("notes") ? ["note", "notes", "Заметка"] : null, subOn("reminders") ? ["remind", "bell", "Напоминание"] : null, has("sites") ? ["link", "link", "Слежка"] : null].filter(Boolean);
+function openAdd() {
+  sheet(h("div", { class: "sheet-title" }, "Добавить"), h("div", { class: "list" }, ...[...addKinds(), ["board", "home", "Ссылка на главную"]].map(([k, ic, t]) =>
+    h("button", { class: "li tap", onclick: () => (k === "board" ? addLink(() => show("home"), {}) : quick(k)) }, h("span", { class: "badge-ic" }, icon(ic)), h("div", { class: "grow" }, h("div", { class: "t" }, t))))));
+}
 async function viewHome(root) {
   const d = await get("/api/home");
   const sv = d.server && !d.server.error ? d.server : null;
@@ -640,32 +677,29 @@ async function viewHome(root) {
     if (sv.cpu != null && sv.cpu >= 90) problems.push(`Процессор занят на ${Math.round(sv.cpu)}%`);
     if (problems.length) mood = sv.failed.length ? "bad" : (sv.temp >= 80 || sv.disk >= 90) ? "hot" : "busy";
   }
-  const bits = [];
-  if (d.reminders.length) bits.push(`Ближайшее напоминание: ${d.reminders[0].text}.`);
   root.append(h("button", { class: "uni " + (MOOD_TONE[mood] || ""), onclick: () => show("server"), "aria-label": "Открыть «Сервер»" }, face(mood),
     h("div", { class: "when" }, greet() + ", " + new Date().toLocaleDateString(LOCALE(), { weekday: "long", day: "numeric", month: "long" })),
     h("h2", {}, problems.length ? problems[0] : T("Всё в порядке")),
-    problems.length > 1 ? h("p", {}, problems.slice(1).join(". ") + ".") : bits.length ? h("p", {}, bits.join(" ")) : null,
+    problems.length > 1 ? h("p", {}, problems.slice(1).join(". ") + ".") : null,
     sv ? h("div", { class: "tiles" },
       tile("CPU", sv.cpu, pct(sv.cpu), INK), tile("Память", sv.ram, pct(sv.ram), INK), tile("Диск", sv.disk, pct(sv.disk), INK),
       sv.temp != null ? tile("Темп.", sv.temp, Math.round(sv.temp) + "°", INK) : tile("Службы", sv.failed.length ? 100 : 0, sv.failed.length ? "сбой " + sv.failed.length : "ок", INK)) : null));
   const guide = await setupCard();
   if (guide) root.append(guide);
-  root.append(await launcherBoard());
-  const pills = [has("finance") ? ["spend", "wallet", "Трата"] : null, subOn("notes") ? ["note", "notes", "Заметка"] : null, subOn("reminders") ? ["remind", "bell", "Напоминание"] : null, has("sites") ? ["link", "link", "Слежка"] : null].filter(Boolean);
-  root.append(h("div", { class: "quick" }, ...pills.map(([k, ic, t]) => h("button", { class: "pill", onclick: () => quick(k) }, icon(ic), t))));
+  // «Сегодня»: одна строка на дело, без отдельного блока под каждое
+  const today = [], cost = (v) => h("b", {}, v);
+  if (subOn("reminders")) d.reminders.forEach((x) => today.push(li(x.text, fmtDate(x.due_ts) + (x.rule_text ? ", " + x.rule_text : ""), null, () => show("reminders"))));
   const r = d.rate && !d.rate.error ? d.rate : null;
-  if (r) root.append(group(`${r.asset} → ${r.fiat}`, h("button", { class: "li tap rate", onclick: () => show("money") },
-    h("div", { class: "grow" }, h("div", { class: "big" }, num(r.best, 2) + " " + fiatSign(r.fiat)), h("div", { class: "s" }, "типичная " + num(r.typical, 2) + " " + fiatSign(r.fiat))),
-    r.points.length > 2 ? spark(r.points, "var(--neon)") : null, icon("chev"))));
-  if (subOn("reminders")) root.append(group("Скоро", ...(d.reminders.length ? d.reminders.map((x) => li(x.text, fmtDate(x.due_ts) + (x.rule_text ? ", " + x.rule_text : ""), null, () => show("more/reminders"))) : [li("Напоминаний нет", "Добавьте первое кнопкой выше", null, () => quick("remind"))])));
-  if (d.news.length && !OFF.includes("news")) root.append(group("Новости", ...d.news.map((n) => li(n.title, `${n.feed}, ${fmtDate(n.sent_ts)}`, null, () => show("news"))), li("Все новости", null, null, () => show("news"))));
+  if (r) today.push(li(`${r.asset} к ${r.fiat}`, "типичная " + num(r.typical, 2) + " " + fiatSign(r.fiat), cost(num(r.best, 2) + " " + fiatSign(r.fiat)), () => show("money")));
   const m = d.money && !d.money.error ? d.money : null;
-  if (m) root.append(group("Деньги", li("Потрачено в этом месяце", null, h("b", {}, cents(m.spent, m.currency)), () => show("money"))));
+  if (m) today.push(li("Потрачено в этом месяце", null, cost(cents(m.spent, m.currency)), () => show("money")));
   const st = d.sites && !d.sites.error ? d.sites : null;
-  if (st && st.total) root.append(group("Слежка за ценами", ...(st.drops.length ? st.drops.map((x) => li(x.name, "было " + money(x.was, st.currency), h("b", { class: "ok" }, money(x.price, st.currency)), () => show("more/sites"))) : [li(`Слежек: ${st.total}`, st.problems ? plural(st.problems, "сайт с ошибкой", "сайта с ошибкой", "сайтов с ошибкой") : "Цены пока не менялись", null, () => show("more/sites"))])));
+  if (st) { st.drops.forEach((x) => today.push(li(x.name, "было " + money(x.was, st.currency), cost(money(x.price, st.currency)), () => show("sites")))); if (st.problems) today.push(li(plural(st.problems, "сайт с ошибкой", "сайта с ошибкой", "сайтов с ошибкой"), "Слежка за ценами", null, () => show("sites"))); }
   const dl = d.downloads && !d.downloads.error ? d.downloads : null;
-  if (dl && dl.movies + dl.shows > 0) root.append(group("Загрузки", li([dl.movies ? plural(dl.movies, "фильм", "фильма", "фильмов") : null, dl.shows ? plural(dl.shows, "сериал", "сериала", "сериалов") : null].filter(Boolean).join(" и ") + " в очереди", null, null, () => show("more/movies"))));
+  if (dl && dl.movies + dl.shows > 0) today.push(li([dl.movies ? plural(dl.movies, "фильм", "фильма", "фильмов") : null, dl.shows ? plural(dl.shows, "сериал", "сериала", "сериалов") : null].filter(Boolean).join(" и ") + " в очереди", "Загрузки", null, () => show("movies")));
+  if (today.length) root.append(group("Сегодня", ...today));
+  root.append(await launcherBoard());
+  if (d.news.length && !OFF.includes("news")) root.append(group("Новости", ...d.news.map((n) => li(n.title, `${n.feed}, ${fmtDate(n.sent_ts)}`, null, /^https?:/.test(n.link || "") ? () => reader(n.link, n.title) : () => show("news"))), li("Все новости", null, null, () => show("news"))));
 }
 
 
@@ -718,35 +752,56 @@ function sourcesEditor(path, st0, hint) {
 }
 
 async function viewSettings(root) {
-  const st = await get("/api/settings/news"), box = h("div", { class: "grid" });
-  let cur = st;
-  const save = (changes) => async (v) => { const r = await post("/api/settings/news", { op: "set", ...(typeof changes === "string" ? { [changes]: v } : changes(v)) }); cur = r; return r; };
-  const lbl = (m) => (m < 60 ? m + "м" : m / 60 + "ч");
-  const p = st.prefs;
-  box.append(
-    card("Новости в чате",
-      h("div", { class: "list inner" },
-        setRow("Присылать новости", "Бот сам пишет в чат по расписанию", sw(p.enabled, save("enabled"))),
-        setRow("Тихие часы", `Ночью не беспокоить (${p.quiet_from}:00–${p.quiet_to}:00)`, sw(p.quiet, save("quiet"))),
-        setRow("Пересказ моделью", "Короткое изложение вместо заголовка", sw(p.retell, save("retell"))),
-        setRow("Экономно для сервера", "Модель берётся только за то, что нужно перевести или нечем описать", sw(p.light, save("light")))),
-      field("Как часто", seg(st.choices.interval.map((m) => [m, lbl(m)]), p.interval_min, save("interval_min"))),
-      field("Сколько новостей за раз", seg(st.choices.count.map((n) => [n, String(n)]), p.count, save("count"))),
-      field("Формат", seg([["day", "Одно сообщение в день"], ["new", "Каждый раз новое"]], p.mode, save("mode")))),
-    sourcesEditor("/api/settings/news", st),
-    await generalCard(),
-    await modulesCard(),
-    await repairCard(),
-    card("О боте", row("Версия", null, h("b", {}, (await get("/api/me")).version)), h("div", { class: "dim small" }, "Доступ для других людей — в чате: Настройки → Доступ.")));
-  root.append(box);
+  const facts = {}, go = (k) => li(T(SUBS[k][1]), T(SUBS[k][2]), (facts[k] = h("span", { class: "fact" })), () => show(k));
+  const put = (k, v) => { facts[k].textContent = v; };
+  root.append(
+    OFF.includes("news") ? null : group("Новости", go("mailing"), go("sources")),
+    group("Уведомления", go("alerts"), go("limits"), go("rules")),
+    group("Приложения и разделы", go("connect"), go("visible"), go("modules")),
+    group("Бот", go("general"), go("people"), go("backup"), go("about")));
+  if (!OFF.includes("news")) get("/api/settings/news").then((x) => { put("mailing", x.prefs.enabled ? (x.prefs.interval_min < 60 ? x.prefs.interval_min + " мин" : x.prefs.interval_min / 60 + " ч") : "выкл"); put("sources", x.feeds.length); }).catch(() => {});
+  get("/api/overview").then((o) => put("alerts", `${o.tasks.filter((t) => t.running).length} из ${o.tasks.length}`)).catch(() => {});
+  put("connect", (TILES || []).filter((t) => t.connected).length || "");
+}
+async function viewMailing(root) {
+  const st = await get("/api/settings/news"), p = st.prefs;
+  const save = (key) => (v) => post("/api/settings/news", { op: "set", [key]: v });
+  const lbl = (m) => (m < 60 ? m + " мин" : m / 60 + " ч");
+  root.append(card(null, h("div", { class: "list inner" },
+    setRow("Присылать новости", "Бот сам пишет в чат", sw(p.enabled, save("enabled"))),
+    setRow("Молчать ночью", `С ${p.quiet_from}:00 до ${p.quiet_to}:00`, sw(p.quiet, save("quiet")))),
+    field("Как часто", seg(st.choices.interval.map((m) => [m, lbl(m)]), p.interval_min, save("interval_min"))),
+    field("Сколько новостей за раз", seg(st.choices.count.map((n) => [n, String(n)]), p.count, save("count"))),
+    field("Сообщения", seg([["day", "Одно за день"], ["new", "Каждый раз новое"]], p.mode, save("mode")))),
+  card("Пересказ", h("div", { class: "list inner" },
+    setRow("Пересказывать моделью", "Коротко и по-русски", sw(p.retell, save("retell"))),
+    setRow("Экономно для сервера", "Модель берётся только за то, что нужно перевести или нечем описать", sw(p.light, save("light"))))));
+}
+async function viewSources(root) { root.append(sourcesEditor("/api/settings/news", await get("/api/settings/news"))); }
+async function viewAlerts(root) {
+  const o = await get("/api/overview");
+  root.append(card(null, h("div", { class: "list inner" }, ...o.tasks.map((t) => setRow(t.title, t.description, sw(t.running, async (on) => { const r = await post("/api/tasks/toggle", { name: t.name }); if (r.running !== on) throw new Error("Не переключилось"); }))))));
+}
+async function viewConnect(root) {
+  const on = (TILES || []).filter((t) => t.connected), off = (TILES || []).filter((t) => !t.connected);
+  if (on.length) root.append(group("Подключены", ...on.map((t) => li(t.title, null, h("span", { class: "ok" }, icon("check"))))));
+  if (off.length) root.append(group("Можно подключить", ...off.map((t) => li(t.title, null, null, () => connectSheet(t)))));
+  root.append(group("Нет в списке?", li("Каталог", SUBS.community[2], null, () => show("community"))));
+}
+async function viewGeneral(root) { root.append(await generalCard(["Общие", "Погода"])); }
+async function viewLimits(root) { root.append(await generalCard(["Алерты"], true)); }
+async function viewVisible(root) { root.append(await modulesCard()); }
+async function viewAbout(root) {
+  root.append(card(null, row("Версия", null, h("b", {}, (await get("/api/me")).version)), h("div", { class: "dim small" }, "Обновление: команда /update в чате или кнопка в сообщении о новой версии.")),
+    fold("Чем вы пользуетесь", () => get("/api/usage"), (items) => ({ sum: items.length ? items[0].label : "пока пусто", body: items.map((u) => row(u.label, null, h("b", {}, u.count))) })));
 }
 
 // ⚙️ общие настройки: часовой пояс, валюта, погода, пороги алертов, бэкап; .env главнее
-async function generalCard() {
+async function generalCard(only, bare) {
   const box = h("div");
   const draw = (st) => {
     const groups = {};
-    st.items.forEach((x) => (groups[x.group] = groups[x.group] || []).push(x));
+    st.items.filter((x) => only.includes(x.group)).forEach((x) => (groups[x.group] = groups[x.group] || []).push(x));
     const shown = (x) => (x.value == null || x.value === "" ? "не задано" : String(x.value));
     const rowFor = (x) => x.source === "env"
       ? li(x.title, "Задано на сервере в .env", h("span", { class: "dim" }, shown(x)))
@@ -761,7 +816,7 @@ async function generalCard() {
     };
     const restart = st.pending ? h("div", { class: "card note" }, h("span", {}, "Изменения применятся после перезапуска бота. "),
       h("button", { class: "btn sm primary", onclick: act(async () => { await post("/api/settings/general", { op: "restart" }); box.replaceChildren(card(null, h("div", { class: "dim" }, "Перезапускаюсь… Обновите панель через полминуты."))); }, "Перезапуск") }, "Перезапустить")) : null;
-    box.replaceChildren(...[restart, ...Object.entries(groups).map(([g, items]) => group(g, ...items.map(rowFor)))].filter(Boolean));
+    box.replaceChildren(...[restart, ...Object.entries(groups).map(([g, items]) => group(bare === true ? null : bare || g, ...items.map(rowFor)))].filter(Boolean));
   };
   draw(await get("/api/settings/general"));
   return box;
@@ -773,12 +828,12 @@ async function modulesCard() {
   const draw = (s) => {
     const rows = s.items.length
       ? s.items.map((m) => setRow(m.title, m.on ? (m.kind === "section" ? "Раздел включён" : "Работает") : "Выключен, настройки сохранены", sw(m.on, async (v) => { const r = await post("/api/modules", { id: m.id, on: v }); OFF = r.hidden || []; draw(r); })))
-      : [h("div", { class: "empty" }, "Пока ничего не подключено. Подключение — в чате: Настройки → Приложения.")];
+      : [h("div", { class: "empty" }, "Пока ничего не подключено.")];
     const fix = s.broken.length
       ? [h("div", { class: "dim small", style: "margin-top:12px" }, "Остановлены после падений: " + s.broken.map((b) => b.title).join(", ")),
          h("button", { class: "btn", style: "margin-top:8px", onclick: act(async () => draw(await post("/api/repair", {})), "Перезапущено") }, "Починить")]
       : [];
-    box.replaceChildren(card("Модули", h("div", { class: "list inner" }, ...rows), ...fix));
+    box.replaceChildren(card(null, h("div", { class: "list inner" }, ...rows), ...fix));
   };
   draw(st);
   return box;
@@ -860,13 +915,10 @@ async function viewGuestHome(root) {
 // ---------------------------------------------------------------- ещё: список разделов
 async function viewAI(root) { root.append(chatCard()); }
 async function viewBackupPage(root) {
-  root.append(fold("Бэкап", () => get("/api/backup"), (d) => ({
-    sum: d.items.length ? `${fmtDate(d.items[0].ts)}, ${fmtBytes(d.items[0].size)}` : "копий нет",
-    body: [d.status && d.status.ok === false ? h("div", { class: "bad" }, "" + d.status.error) : null,
-      ...d.items.map((b) => row(fmtDate(b.ts), null, h("span", { class: "dim" }, fmtBytes(b.size)))),
-      h("button", { class: "btn", onclick: act(async () => { await post("/api/backup/now"); }, "Копия сохранена") }, "Сохранить сейчас"),
-      h("div", { class: "dim small" }, "Восстановление — в боте: Настройки → Бэкап.")],
-  })), fold("Чем вы пользуетесь", () => get("/api/usage"), (items) => ({ sum: items.length ? items[0].label : "пока пусто", body: items.map((u) => row(u.label, null, h("b", {}, u.count))) })));
+  root.append(await section("Копии", () => get("/api/backup"), (d) => [d.status && d.status.ok === false ? h("div", { class: "bad" }, "" + d.status.error) : null,
+    ...(d.items.length ? d.items.map((b) => row(fmtDate(b.ts), null, h("span", { class: "dim" }, fmtBytes(b.size)))) : [h("div", { class: "empty" }, "Копий пока нет")]),
+    h("button", { class: "btn", style: "margin-top:12px", onclick: act(async () => { await post("/api/backup/now"); show("backup"); }, "Копия сохранена") }, "Сохранить сейчас"),
+    h("div", { class: "dim small", style: "margin-top:10px" }, "Восстановить копию можно в чате: Настройки, затем Бэкап.")]), await generalCard(["Бэкап"], "Расписание"));
 }
 // 🏠 Home Assistant: свет, розетки и сцены — касанием, датчики — значением
 async function viewHome2(root) {
@@ -995,22 +1047,42 @@ async function viewTools(root) {
   root.append(group("Что установлено", ...d.caps.map((c) => li(c.name, c.what, h("b", { class: c.ok ? "ok" : "dim" }, c.ok ? "есть" : "нет")))));
   if (d.hint) root.append(card("Как поставить недостающее", h("code", { class: "mono" }, d.hint), h("div", { class: "dim small" }, "Выполните на сервере, потом откройте /doctor в боте.")));
 }
+// ключ: [значок, название, пояснение, экран, где лежит, слова для поиска]
 const SUBS = {
-  settings: ["gear", "Настройки", "Новости, категории и источники", viewSettings],
-  tools: ["tools", "Инструменты", "Конвертер файлов, сборка PDF, скачивание", viewTools],
-  movies: ["film", "Кино и сериалы", "Поиск, загрузки, новинки", viewMovies], sites: ["search", "Слежка за ценами", "Цены и изменения на страницах", viewSites],
-  house: ["home", "Дом", "Home Assistant: свет, розетки, сцены, датчики", viewHome2],
-  rules: ["spark", "Сценарии", "Если что-то случилось — сделать само", viewRules],
-  servers: ["server", "Другие машины", "Метрики и копии бэкапов через агента UNI", viewServers],
-  people: ["user", "Люди", "Заявки, роли и права гостей", viewPeople],
-  modules: ["tools", "Модули", "Внешние модули: свои команды и задачи", viewModules],
-  community: ["search", "Каталог сообщества", "Home Assistant, Immich, Portainer и другие — на доску", viewCommunity],
-  reminders: ["bell", "Напоминания", "Разовые и повторяющиеся", viewReminders], notes: ["notes", "Заметки", "Быстрые записи", viewNotes],
-  ai: ["spark", "Спросить ИИ", "Локальная модель на сервере", viewAI], backup: ["save", "Бэкап и статистика", "Копии данных бота", viewBackupPage],
+  news: ["news", "Новости", "Что приходило в последние дни", viewNews, "all", "лента rss статьи"],
+  money: ["wallet", "Деньги", "Курс P2P, траты и счета", viewMoney, "all", "p2p курс usdt гривна binance финансы бюджет расходы"],
+  reminders: ["bell", "Напоминания", "Разовые и повторяющиеся", viewReminders, "all", "будильник дела"],
+  notes: ["notes", "Заметки", "Быстрые записи", viewNotes, "all", "записать"],
+  ai: ["spark", "Спросить ИИ", "Локальная модель на сервере", viewAI, "all", "чат модель ollama вопрос ассистент"],
+  tools: ["tools", "Инструменты", "Конвертер файлов и PDF", viewTools, "all", "конвертер скачать видео фото pdf"],
+  movies: ["film", "Кино и сериалы", "Поиск и загрузки", viewMovies, "all", "radarr sonarr фильм торрент"],
+  sites: ["search", "Слежка за ценами", "Цены и изменения на страницах", viewSites, "all", "сайты olx rozetka цена"],
+  house: ["home", "Дом", "Свет, розетки, датчики", viewHome2, "all", "home assistant свет"],
+  containers: ["server", "Контейнеры", "Состояние, журнал, перезапуск", viewContainers, "server", "docker докер логи"],
+  srvapps: ["server", "Приложения", "AdGuard, скорость интернета, Tailscale", viewSrvApps, "server", "adguard speedtest замер скорость интернет tailscale реклама qbittorrent jellyfin"],
+  services: ["server", "Службы", "Системные службы Linux", viewServices, "server", "systemd ollama ssh перезапуск"],
+  processes: ["server", "Процессы", "Кто занимает память", viewProcesses, "server", "тормозит память cpu топ"],
+  charts: ["server", "Графики и отчёт", "Нагрузка и температура за любой срок", viewCharts, "server", "история статистика неделя месяц температура"],
+  logs: ["log", "Журналы", "Последние строки любой службы", viewLogs, "server", "логи ошибки"],
+  power: ["server", "Питание и ремонт", "Перезагрузить, выключить, починить", viewPower, "server", "перезагрузка выключить reboot pin"],
+  servers: ["server", "Другие машины", "NAS или Raspberry Pi через агента", viewServers, "server", "агент nas"],
+  mailing: ["news", "Рассылка", "Как часто, сколько, пересказ", viewMailing, "settings", "новости расписание тихие часы ночь пересказ экономно формат"],
+  sources: ["news", "Источники", "Категории и свои ленты", viewSources, "settings", "новости rss подборки сайты ленты"],
+  alerts: ["bell", "Что присылать", "Включить или выключить каждое сообщение", viewAlerts, "settings", "уведомления алерты фоновые задачи ssh docker погода игры"],
+  limits: ["bell", "Пороги тревог", "Процессор, память, диск, температура", viewLimits, "settings", "алерты процент градусы"],
+  rules: ["spark", "Сценарии", "Если что-то случилось, сделать само", viewRules, "settings", "автоматизация правило"],
+  connect: ["link", "Подключения", "Приложения, с которыми работает бот", viewConnect, "settings", "подключить jellyfin radarr adguard home assistant ключ"],
+  visible: ["gear", "Показать и скрыть", "Лишнее пропадёт из меню и панели", viewVisible, "settings", "модули разделы выключить убрать"],
+  modules: ["tools", "Свои модули", "Дополнения с командами и задачами", viewModules, "settings", "плагины расширения"],
+  community: ["search", "Каталог", "Immich, Portainer и другие: ярлык на главную", viewCommunity, "connect", "сообщество ярлык"],
+  general: ["gear", "Общие", "Язык, часовой пояс, валюта, погода", viewGeneral, "settings", "город координаты курсы язык"],
+  people: ["user", "Люди", "Кого пустить и что им можно", viewPeople, "settings", "гости доступ друзья роли права"],
+  backup: ["save", "Бэкап", "Копии данных бота", viewBackupPage, "settings", "восстановить резервная копия"],
+  about: ["gear", "О боте", "Версия и статистика", viewAbout, "settings", "обновление версия"],
 };
-const SUB_TILE = { movies: "movies", sites: "sites", house: "home" };
+const SUB_TILE = { movies: "movies", sites: "sites", house: "home", containers: "docker" };
 let OFF = []; // 🧱 выключенные разделы (news, ai, tools…)
-const subOn = (k) => !OFF.includes(k) && (!SUB_TILE[k] || has(SUB_TILE[k]));
+const subOn = (k) => !OFF.includes(k) && (k !== "money" || has("finance") || has("p2p")) && (!SUB_TILE[k] || has(SUB_TILE[k]));
 function connectSheet(t) {
   sheet(h("div", { class: "sheet-title" }, t.icon + " " + t.title),
     h("div", {}, "Проще всего из чата: напишите боту /connect. Я сам найду контейнер, спрошу адрес и ключ и проверю связь."),
@@ -1019,39 +1091,68 @@ function connectSheet(t) {
     h("pre", { class: "log" }, t.needs.map((k) => k + "=…").join("\n")),
     h("button", { class: "btn block", onclick: closeSheet }, "Понятно"));
 }
-async function viewMore(root) {
-  const off = (TILES || []).filter((t) => !t.connected);
-  root.append(h("div", { class: "list launch" }, ...Object.entries(SUBS).filter(([k]) => subOn(k)).map(([k, [ic, title, sub]]) => h("button", { class: "li tap", onclick: () => show("more/" + k) },
-    h("span", { class: "badge-ic" }, icon(ic)), h("div", { class: "grow" }, h("div", { class: "t" }, T(title)), h("div", { class: "s" }, T(sub))), icon("chev")))));
-  if (off.length) root.append(group("Можно подключить", ...off.map((t) => li(t.icon + "  " + t.title, "Не подключено", null, () => connectSheet(t)))));
+// «Разделы»: то, чем пользуются каждый день; под названием — свежий факт, если он есть
+async function viewAll(root) {
+  const facts = {};
+  root.append(h("div", { class: "rooms" }, ...Object.keys(SUBS).filter((k) => SUBS[k][4] === "all" && subOn(k)).map((k) =>
+    h("button", { class: "room", onclick: () => show(k) }, icon(SUBS[k][0]), h("span", { class: "t" }, T(titleOf(k))), (facts[k] = h("span", { class: "s" }, T(SUBS[k][2])))))));
+  const put = (k, v) => { if (facts[k] && v) facts[k].textContent = v; };
+  get("/api/home").then((d) => {
+    if (d.rate && !d.rate.error) put("money", `${d.rate.asset} ${num(d.rate.best, 2)} ${fiatSign(d.rate.fiat)}`);
+    if (d.reminders.length) put("reminders", d.reminders[0].text);
+    if (d.news.length) put("news", "Последняя " + fmtAgo(d.news[0].sent_ts));
+    if (d.sites && !d.sites.error) put("sites", "Слежек: " + d.sites.total);
+  }).catch(() => {});
+}
+const titleOf = (k) => (k === "money" && !has("finance") ? "Курс P2P" : SUBS[k][1]);
+
+// 🔍 поиск по панели: экраны и отдельные настройки, русскими словами
+const EXTRA = [["Тихие часы", "mailing", "ночь ночью не беспокоить молчать"], ["Часовой пояс", "general"], ["Язык", "general"], ["Валюта", "general"], ["Погода и город", "general"], ["Скорость интернета", "srvapps", "speedtest замер"], ["Блокировка рекламы", "srvapps", "adguard"], ["Перезагрузить сервер", "power"], ["Температура за неделю", "charts"], ["Время бэкапа", "backup"]];
+function openSearch() {
+  const place = (k) => { const up = SUBS[k][4]; return T((TABS.find((t) => t[0] === up) || [0, 0, SUBS[up] ? SUBS[up][1] : ""])[2]); };
+  const items = [...Object.keys(SUBS).filter(subOn).map((k) => ({ k, t: titleOf(k), s: place(k), w: SUBS[k][2] + " " + SUBS[k][5] })), ...EXTRA.filter(([, k]) => subOn(k)).map(([t, k, w]) => ({ k, t, s: `${place(k)}, ${T(titleOf(k))}`, w: w || "" }))];
+  const input = h("input", { placeholder: "Например: тихие часы", enterkeyhint: "go", autocomplete: "off", "aria-label": "Поиск по панели" }), out = h("div", { class: "list found" });
+  let found = [];
+  const draw = () => {
+    const q = input.value.toLowerCase().replace(/ё/g, "е").split(/\s+/).filter(Boolean), clean = (v) => v.toLowerCase().replace(/ё/g, "е");
+    const rank = (i) => (clean(T(i.t)).startsWith(q[0]) ? 0 : clean(T(i.t)).includes(q[0]) ? 1 : 2);
+    found = q.length ? items.filter((i) => q.every((x) => clean(`${T(i.t)} ${i.t} ${i.w}`).includes(x))).sort((a, b) => rank(a) - rank(b)).slice(0, 12) : [];
+    out.replaceChildren(...(found.length ? found.map((i) => li(T(i.t), i.s, null, () => show(i.k))) : [h("div", { class: "empty" }, q.length ? "Не нашлось. Попробуйте другое слово." : "Введите, что нужно найти или настроить.")]));
+  };
+  input.addEventListener("input", draw); input.addEventListener("keydown", (e) => { if (e.key === "Enter" && found[0]) show(found[0].k); });
+  draw(); sheet(h("div", { class: "sheet-title" }, "Поиск"), input, out); setTimeout(() => input.focus(), 60);
 }
 
 // ---------------------------------------------------------------- маршрутизация
 async function viewP2P(root) { root.append(await section(null, () => get("/api/p2p"), (d) => [p2pCard(d)])); }
-async function viewNotes(root) { root.append(await notesCard()); }
-async function viewReminders(root) { root.append(await remindersCard()); }
+async function viewNotes(root) { root.append(await notesCard(true)); }
+async function viewReminders(root) { root.append(await remindersCard(true)); }
 const GUEST_SUBS = { settings: ["gear", "Настройки", "", viewMySettings] };
-let TABS = [["home", "home", "Главная", viewHome], ["server", "server", "Сервер", viewServer], ["news", "news", "Новости", viewNews], ["money", "wallet", "Деньги", viewMoney], ["more", "more", "Ещё", viewMore]];
-let current = "", currentSub = "";
+let TABS = [["home", "home", "Главная", viewHome], ["all", "grid", "Разделы", viewAll], ["server", "server", "Сервер", viewServer], ["settings", "gear", "Настройки", viewSettings]];
+let current = "", currentSub = "", parentKey = "";
+// Экран находится по последнему слову адреса, поэтому старые ссылки (#money, #more/notes) тоже открываются
 async function show(name) {
-  const [tabName, subName] = String(name || "").split("/");
-  const tab = TABS.find((t) => t[0] === tabName) || TABS[0];
-  const subs = IS_GUEST ? GUEST_SUBS : SUBS, parent = IS_GUEST ? "home" : "more";
-  const sub = tab[0] === parent && subs[subName] && (IS_GUEST || subOn(subName)) ? subs[subName] : null;
-  current = tab[0]; currentSub = sub ? subName : ""; clearTimers(); closeSheet(); $("title").textContent = T(sub ? sub[1] : tab[2]);
-  history.replaceState(null, "", "#" + current + (currentSub ? "/" + currentSub : ""));
+  const key = String(name || "").split("/").pop(), subs = IS_GUEST ? GUEST_SUBS : SUBS;
+  const sub = subs[key] && (IS_GUEST || subOn(key)) ? subs[key] : null;
+  let up = sub ? (IS_GUEST ? "home" : sub[4]) : ""; parentKey = up;
+  while (up && SUBS[up] && !TABS.some((t) => t[0] === up)) up = SUBS[up][4];
+  const tab = TABS.find((t) => t[0] === (sub ? up : key === "more" ? "all" : key)) || TABS[0];
+  current = tab[0]; currentSub = sub ? key : ""; clearTimers(); closeSheet(); if (!IS_GUEST) $("host").textContent = "";
+  $("title").textContent = T(sub ? (IS_GUEST ? sub[1] : titleOf(key)) : tab[2]);
+  history.replaceState(null, "", "#" + (currentSub || current));
   $("tabs").replaceChildren(...TABS.map((t) => h("button", { class: "tab" + (t[0] === current ? " on" : ""), onclick: () => show(t[0]) }, icon(t[1]), T(t[2]))));
   try { if (tg && tg.BackButton) { if (sub) tg.BackButton.show(); else tg.BackButton.hide(); } } catch (e) {}
   const root = $("view"); root.replaceChildren(loading());
   const mine = current + "/" + currentSub; const holder = h("div", { class: "grid" });
-  if (sub) holder.append(h("button", { class: "crumb", onclick: () => show(parent) }, icon("back"), IS_GUEST ? "Главная" : "Ещё"));
+  if (sub) holder.append(h("button", { class: "crumb", onclick: () => show(parentKey) }, icon("back"), T((TABS.find((t) => t[0] === parentKey) || [0, 0, SUBS[parentKey] ? SUBS[parentKey][1] : ""])[2])));
   try { await (sub ? sub[3] : tab[3])(holder); } catch (e) { holder.replaceChildren(failure(e)); }
   if (mine === current + "/" + currentSub) root.replaceChildren(holder);
   window.scrollTo(0, 0);
 }
 let IS_GUEST = false;
-$("bell").prepend(icon("bell")); $("reload").append(icon("reload"));
-try { if (tg && tg.BackButton) tg.BackButton.onClick(() => { if (currentSub) show(IS_GUEST ? "home" : "more"); }); } catch (e) {}
+$("bell").prepend(icon("bell")); $("find").append(icon("search")); $("add").append(icon("plus"));
+$("find").addEventListener("click", openSearch); $("add").addEventListener("click", openAdd);
+try { if (tg && tg.BackButton) tg.BackButton.onClick(() => { if (!$("sheet").hidden) closeSheet(); else if (currentSub) show(parentKey); }); } catch (e) {}
 // 🔔 центр уведомлений: сообщения фоновых задач, которые бот присылал в чат
 const fmtWhen = (ts) => new Date(ts * 1000).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 function bellCount(n) { const b = $("bell-n"); b.hidden = !n; b.textContent = n > 99 ? "99+" : String(n); }
@@ -1066,7 +1167,7 @@ async function openInbox() {
 }
 $("bell").addEventListener("click", () => openInbox().catch((e) => toast(e.message, true)));
 
-$("reload").addEventListener("click", () => show(current + (currentSub ? "/" + currentSub : "")));
+$("title").addEventListener("click", () => show(currentSub || current)); // касание заголовка обновляет экран
 if (!tg || !tg.initData) {
   $("view").replaceChildren(card("Откройте из Telegram", h("div", { class: "dim" }, "Панель работает только как Mini App внутри бота: напишите боту /app или нажмите кнопку «Панель» рядом с полем ввода.")));
   $("tabs").hidden = true;
@@ -1078,9 +1179,7 @@ if (!tg || !tg.initData) {
     }
     else if (me && me.tiles) {
       TILES = me.tiles; OFF = me.hidden || []; LANG = me.lang || "ru"; document.documentElement.lang = LANG;
-      if (OFF.includes("news")) TABS = TABS.filter((t) => t[0] !== "news");
-      $("bell").hidden = false; get("/api/inbox").then((st) => bellCount(st.unread)).catch(() => {});
-      if (!has("finance") && !has("p2p")) TABS = TABS.filter((t) => t[0] !== "money");
+      $("bell").hidden = $("find").hidden = $("add").hidden = false; get("/api/inbox").then((st) => bellCount(st.unread)).catch(() => {});
     }
     show(location.hash.slice(1));
   }).catch((e) => { $("tabs").hidden = true; $("view").replaceChildren(failure(e)); });
