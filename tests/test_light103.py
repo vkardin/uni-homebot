@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import socket
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -124,6 +125,9 @@ def test_refused_and_local():
         assert await presence.refused("127.0.0.1", port)
 
     asyncio.run(scenario())
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect(("192.0.2.7", 9))  # пакетов не шлёт, только выбирает свой адрес
+        assert presence.is_local(probe.getsockname()[0])
     assert presence.is_local("localhost") and presence.is_local("127.0.0.1")
     assert not presence.is_local("192.0.2.7") and not presence.is_local("nas.local") and not presence.is_local(None)
 

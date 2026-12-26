@@ -16,8 +16,6 @@ from contextlib import suppress
 from typing import Any
 from urllib.parse import urlsplit
 
-import psutil
-
 from homebot.config import Settings
 from homebot.services.apps import Apps
 from homebot.services.apps_http import AppError
@@ -36,15 +34,18 @@ def is_local(host: str | None) -> bool:
     if host == "localhost":
         return True
     try:
-        if ipaddress.ip_address(host).is_loopback:
-            return True
+        address = ipaddress.ip_address(host)
     except ValueError:
         return False
+    if address.is_loopback:
+        return True
+    # Занять порт можно только на своём адресе. Список сетевых карт службе недоступен (RestrictAddressFamilies).
     try:
-        cards = psutil.net_if_addrs().values()
-    except OSError:  # службе запретили смотреть сетевые карты
+        with socket.socket(socket.AF_INET6 if address.version == 6 else socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind((host, 0))
+    except OSError:
         return False
-    return host in {a.address for card in cards for a in card if a.family in (socket.AF_INET, socket.AF_INET6)}
+    return True
 
 
 async def refused(host: str, port: int) -> bool:
