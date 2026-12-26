@@ -37,7 +37,7 @@ def render_archive(info: ArchiveInfo, current: str) -> str:
     relation = compare_versions(info.version, current)
     lines = [f"📦 <b>Архив обновления</b>: v{esc(current)} → <b>v{esc(info.version)}</b>", DIV]
     if relation == 0:
-        lines.append("⚠️ Это та же версия, что установлена сейчас.")
+        lines.append("✅ Это та же версия, что уже установлена. Ставить ничего не нужно.")
     elif relation < 0:
         lines.append("⚠️ Эта версия старее установленной.")
     lines.append(f"Файлов: {info.files} · {info.size / 1024:.0f} КБ · зависимости: {'изменились' if info.deps_changed else 'те же'}")
@@ -45,9 +45,12 @@ def render_archive(info: ArchiveInfo, current: str) -> str:
         lines += ["", "<b>Что нового</b>"] + [f"• {esc(item)}" for item in info.whats_new[:6]]
     if info.system_changed:
         shown = ", ".join(info.system_changed[:5]) + ("…" if len(info.system_changed) > 5 else "")
+        if relation == 0:
+            lines += ["", f"🔧 Системные файлы на сервере отличаются от релизных (<code>{esc(shown)}</code>): похоже, их правили там."]
+            return "\n".join(lines)
         lines += [
             "",
-            f"🔧 В этой версии изменились системные файлы (<code>{esc(shown)}</code>), "
+            f"🔧 Изменились или отличаются от ваших системные файлы (<code>{esc(shown)}</code>), "
             "поэтому из чата её поставить нельзя. Установите обычным способом: "
             "<code>sudo bash homebot/deploy/update.sh --test</code>.",
         ]

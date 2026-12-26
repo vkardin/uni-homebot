@@ -180,3 +180,31 @@ def test_deleted_container_is_forgotten_not_recovered():
             assert store.get(DockerWatchJob.KEY) == {}
 
     asyncio.run(scenario())
+
+
+def test_install_button_starts_the_install():
+    """Кнопка «Установить» должна вести в cb_go: декоратор однажды достался соседней функции, и кнопка молчала."""
+    from aiogram.types import CallbackQuery
+
+    from homebot.handlers import update
+    from homebot.ui.callbacks import UpdateAction, UpdateCb
+
+    async def handler_for(action):
+        call = CallbackQuery.model_construct(id="1", data=UpdateCb(action=action, sig="abc", ts=1).pack())
+        for item in update.router.callback_query.handlers:
+            if all([await f.call(call) for f in item.filters or []]):
+                return item.callback.__name__
+        return None
+
+    assert asyncio.run(handler_for(UpdateAction.GO)) == "cb_go"
+    assert asyncio.run(handler_for(UpdateAction.FETCH)) == "cb_fetch"
+
+
+def test_same_version_with_edited_service_is_not_called_an_update():
+    from homebot.services.selfupdate import ArchiveInfo
+    from homebot.ui.update_texts import render_archive
+
+    info = ArchiveInfo("1.2.0", "a" * 64, 1000, 10, system_changed=("homebot.service",))
+    same, newer = render_archive(info, "1.2.0"), render_archive(info, "1.1.0")
+    assert "Ставить ничего не нужно" in same and "отличаются от релизных" in same and "В этой версии изменились" not in same
+    assert "от ваших системные файлы" in newer and "update.sh" in newer
