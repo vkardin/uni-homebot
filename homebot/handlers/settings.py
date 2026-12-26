@@ -72,6 +72,8 @@ async def cb_news_settings(call: CallbackQuery, callback_data: SetCb, state: FSM
         p = await prefs.update_news(quiet_from=start, quiet_to=end, quiet=True)
     elif act == SetAction.RETELL:
         p = await prefs.update_news(retell=not p.retell)
+    elif act == SetAction.LIGHT:
+        p = await prefs.update_news(light=not p.light)
     elif act == SetAction.ARTICLES:
         p = await prefs.update_news(fetch_articles=not p.fetch_articles)
     elif act == SetAction.MODE:

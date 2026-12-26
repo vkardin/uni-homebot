@@ -47,6 +47,7 @@ class NewsPrefs:
     quiet_to: int = 8
     retell: bool = True
     fetch_articles: bool = True  # если у новости нет описания — читать начало статьи
+    light: bool = True  # экономно: модель только там, где без неё не обойтись
     feeds: tuple[str, ...] = field(default_factory=tuple)
     mode: str = MODE_DAY
     model: str = ""  # модель Ollama для пересказа; пусто — та же, что в чате

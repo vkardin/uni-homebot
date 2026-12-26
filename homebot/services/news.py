@@ -8,7 +8,8 @@
    просто запоминается и не вываливается в чат.
 4. Убираем дубли (одинаковые заголовки из разных лент) и чередуем источники, чтобы пять новостей
    не пришли из одной ленты. Сортировка — свежие первыми.
-5. Пересказ: один запрос к Ollama на всю пачку, ответ строго по JSON-схеме. Если у новости нет
+5. Пересказ: по одной новости за запрос, ответ строго по JSON-схеме. В экономном режиме (по умолчанию)
+   модель берётся только за новости на чужом языке или без описания, остальные идут с описанием издания. Если у новости нет
    нормального описания, бот читает начало самой статьи — иначе модели пришлось бы додумывать.
 """
 
@@ -47,6 +48,9 @@ _GRACE = timedelta(minutes=10)  # ленты часто публикуют с н
 _MIN_SUMMARY = 160  # короче — считаем, что описания нет, и читаем статью
 _ARTICLE_CHARS = 1500
 _ITEM_CHARS = 1000  # на одну новость в запросе к модели: на CPU каждая тысяча символов — это секунды
+_LIGHT_CHARS = 600  # экономный режим: начала новости хватает на одно предложение
+_NATIVE_MIN = 60  # описание от издания такой длины показываем как есть
+_SIMILAR = 0.6  # доля общих слов в заголовках, с которой две новости считаем одной
 _RETELL_BUDGET = 600.0  # с: дольше пересказывать не ждём — остальное уйдёт с переведённым заголовком
 _TITLES_TIMEOUT = 300.0  # с: на перевод пачки заголовков или описаний
 TITLE_PROMPT = (
@@ -64,6 +68,10 @@ RETELL_PROMPT = (
     "додумывай; если текста мало — перескажи только то, что есть. Названия компаний, игр, фильмов, "
     "песен и имена людей не переводи. Верни ответ строго по схеме, по одному объекту на каждую новость, "
     "с её номером n."
+)
+LIGHT_PROMPT = (
+    "Ты — редактор новостной ленты. По новости напиши по-русски: title — короткий заголовок, summary — одно предложение, "
+    "что произошло. Только факты из текста. Названия компаний, игр, фильмов, песен и имена людей не переводи. n всегда 1."
 )
 RETELL_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -132,6 +140,25 @@ def _normalize(title: str) -> str:
     return _NORM_RE.sub(" ", title.lower()).strip()
 
 
+def _words(title: str) -> tuple[frozenset[str], frozenset[str]]:
+    """(значимые слова, числа) заголовка."""
+    tokens = _normalize(title).split()
+    return frozenset(t for t in tokens if len(t) > 3 and not t.isdigit()), frozenset(t for t in tokens if any(c.isdigit() for c in t))
+
+
+def same_story(a: str, b: str) -> bool:
+    """Одна новость у разных изданий: заголовки почти из одних слов. Числа должны совпасть: iPhone 17 и 18 — разное."""
+    (left, left_nums), (right, right_nums) = _words(a), _words(b)
+    if min(len(left), len(right)) < 3 or left_nums != right_nums:
+        return False
+    return len(left & right) / len(left | right) >= _SIMILAR
+
+
+def speaks_for_itself(item: NewsItem) -> bool:
+    """Заголовок и описание уже на нужном языке — модель здесь ничего не добавит."""
+    return len(item.summary) >= _NATIVE_MIN and not needs_russian(item.title) and not needs_russian(item.summary)
+
+
 def select(candidates: Sequence[Candidate], count: int, *, now: datetime) -> list[Candidate]:
     """Свежие первыми, без дублей, с чередованием источников."""
 
@@ -142,7 +169,7 @@ def select(candidates: Sequence[Candidate], count: int, *, now: datetime) -> lis
     seen_titles: set[str] = set()
     for candidate in sorted(candidates, key=moment, reverse=True):
         norm = _normalize(candidate.item.title)
-        if norm in seen_titles:
+        if norm in seen_titles or any(c.feed != candidate.feed and same_story(c.item.title, candidate.item.title) for c in unique):
             continue
         seen_titles.add(norm)
         unique.append(candidate)
@@ -305,19 +332,20 @@ class NewsService:
             return ""
         return text[:_ARTICLE_CHARS]
 
-    async def _ask_retell(self, text: str, count: int, model: str | None) -> dict[int, tuple[str, str]]:
+    async def _ask_retell(self, text: str, count: int, model: str | None, *, light: bool = False) -> dict[int, tuple[str, str]]:
         """Пересказ с проверкой языка: если модель ответила не по-русски — одна повторная попытка построже.
 
         Ошибки Ollama пробрасываются: вызывающий решает, пробовать ли следующую новость.
         """
         retold: dict[int, tuple[str, str]] = {}
-        for prompt in (RETELL_PROMPT, RETELL_PROMPT + STRICT_RUSSIAN):
+        prompts = (LIGHT_PROMPT,) if light else (RETELL_PROMPT, RETELL_PROMPT + STRICT_RUSSIAN)
+        for prompt in prompts:
             answer = await self._ollama.ask(prompt, text, model=model, schema=RETELL_SCHEMA)
             attempt = parse_retell(answer, count)
             if attempt and not mostly_foreign(attempt):
                 return attempt
             retold = attempt or retold
-            log.info("News retelling: model answered not in Russian or broke the format; retrying")
+            log.info("News retelling: model answered not in Russian or broke the format")
         # Не помогло: оставляем только русские пересказы, остальное — оригиналы.
         return {i: v for i, v in retold.items() if is_russian(v[0] + " " + v[1])}
 
@@ -351,18 +379,28 @@ class NewsService:
             log.info("News: %s of %s titles translated", len(titles), len(todo))
         return titles
 
-    async def _retell_each(self, picked: Sequence[Candidate], texts: Sequence[str], model: str | None) -> dict[int, tuple[str, str]]:
+    async def _retell_each(
+        self,
+        picked: Sequence[Candidate],
+        texts: Sequence[str],
+        model: str | None,
+        *,
+        light: bool = False,
+        skip: frozenset[int] = frozenset(),
+    ) -> dict[int, tuple[str, str]]:
         """По одной новости за запрос: так модель на CPU успевает, а сбой одной не губит остальные."""
         started = time.monotonic()
         retold: dict[int, tuple[str, str]] = {}
         for index, (candidate, text) in enumerate(zip(picked, texts, strict=True)):
+            if index in skip:
+                continue
             if time.monotonic() - started > _RETELL_BUDGET:
                 log.warning("News retelling: time budget exceeded after %s of %s stories", index, len(picked))
                 break
-            body = text[:_ITEM_CHARS] or "(нет текста, только заголовок)"
+            body = text[: _LIGHT_CHARS if light else _ITEM_CHARS] or "(нет текста, только заголовок)"
             block = f"[1] Источник: {candidate.source}\nЗаголовок: {candidate.item.title}\nТекст: {body}"
             try:
-                one = await self._ask_retell(block, 1, model)
+                one = await self._ask_retell(block, 1, model, light=light)
             except OllamaTimeout as exc:
                 log.warning("News retelling timed out (%s): %s", candidate.item.title[:60], exc)
                 continue
@@ -374,7 +412,7 @@ class NewsService:
                 break  # модель недоступна — дальше пробовать бессмысленно
             if 0 in one:
                 retold[index] = one[0]
-        log.info("News retelling: %s of %s retold in %.0f s", len(retold), len(picked), time.monotonic() - started)
+        log.info("News retelling: %s of %s retold in %.0f s", len(retold), len(picked) - len(skip), time.monotonic() - started)
         return retold
 
     async def _translate_plain(self, picked: Sequence[Candidate], retold: dict[int, tuple[str, str]]) -> dict[int, str]:
@@ -385,17 +423,24 @@ class NewsService:
 
     async def retell(self, picked: Sequence[Candidate], prefs: NewsPrefs) -> list[Story]:
         texts = [c.item.summary for c in picked]
+        light = prefs.light and prefs.retell
+        ready = frozenset(i for i, c in enumerate(picked) if light and speaks_for_itself(c.item))
         if prefs.retell and prefs.fetch_articles:
-            need = [i for i, c in enumerate(picked) if len(c.item.summary) < _MIN_SUMMARY]
+            need = [i for i, c in enumerate(picked) if i not in ready and len(c.item.summary) < _MIN_SUMMARY]
             articles = await asyncio.gather(*(self._article_text(picked[i]) for i in need))
             for index, article in zip(need, articles, strict=True):
                 if len(article) > len(texts[index]):
                     texts[index] = article
 
-        titles = await self._translate_titles(picked) if picked else {}
+        # экономно: заголовок переводит сам пересказ, отдельно — только то, что у него не вышло
+        titles = await self._translate_titles(picked) if picked and not light else {}
         retold: dict[int, tuple[str, str]] = {}
         if prefs.retell and picked:
-            retold = await self._retell_each(picked, texts, prefs.model or None)
+            retold = await self._retell_each(picked, texts, prefs.model or None, light=light, skip=ready)
+        if light:
+            left = [i for i, c in enumerate(picked) if i not in ready and not is_russian(retold.get(i, (c.item.title, ""))[0])]
+            found = await self._translate_titles([picked[i] for i in left])
+            titles = {left[k]: title for k, title in found.items()}
         for index, (title, text) in list(retold.items()):
             if not is_russian(title) and index in titles:
                 retold[index] = (titles[index], text)  # пересказ по-русски, а заголовок модель оставила как был

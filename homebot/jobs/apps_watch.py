@@ -148,11 +148,16 @@ class DockerWatchJob:
             return ""
 
     async def tick(self) -> None:
-        containers = {c.name: c for c in await self._docker.containers() if c.problem and c.name not in self._ignore}
+        everything = await self._docker.containers()
+        present = {c.name for c in everything}
+        containers = {c.name: c for c in everything if c.problem and c.name not in self._ignore}
         current = {name: c.problem for name, c in containers.items()}
         known: dict[str, str] = dict(self._store.get(self.KEY) or {})
         new = {name: problem for name, problem in current.items() if name not in known}
-        recovered = [name for name in known if name not in current]
+        recovered = [name for name in known if name not in current and name in present]
+        if any(name not in present for name in known):  # контейнер удалили: просто забываем, «в порядке» он не стал
+            known = {name: problem for name, problem in known.items() if name in present}
+            await self._store.set(self.KEY, known)
         if not new and not recovered:
             return
 

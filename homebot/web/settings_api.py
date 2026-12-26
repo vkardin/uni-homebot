@@ -101,6 +101,7 @@ def _admin_state(c: Any) -> dict[str, Any]:
             "quiet_from": p.quiet_from,
             "quiet_to": p.quiet_to,
             "retell": p.retell,
+            "light": p.light,
             "mode": p.mode,
         },
         "choices": {"interval": list(INTERVAL_CHOICES), "count": list(COUNT_CHOICES)},
@@ -126,7 +127,7 @@ async def news_post(request: web.Request) -> Any:
     result: dict[str, Any] = {}
     if op == "set":
         changes: dict[str, Any] = {}
-        for key in ("enabled", "quiet", "retell"):
+        for key in ("enabled", "quiet", "retell", "light"):
             if key in body:
                 changes[key] = bool(body[key])
         if "interval_min" in body:

@@ -532,6 +532,7 @@ def news_settings_kb(p: NewsPrefs) -> InlineKeyboardMarkup:
     builder.button(text=f"{_on(p.quiet)} Тихие часы", callback_data=s(SetAction.QUIET))
     builder.button(text=f"🌙 {p.quiet_from:02d}:00–{p.quiet_to:02d}:00", callback_data=s(SetAction.QUIET_RANGE))
     builder.button(text=f"{_on(p.retell)} Пересказ ИИ", callback_data=s(SetAction.RETELL))
+    builder.button(text=f"{_on(p.light)} Экономно для сервера", callback_data=s(SetAction.LIGHT))
     builder.button(text=f"🤖 Модель: {p.model or 'как в чате'}"[:60], callback_data=SetCb(sec=SetSection.MODEL))
     builder.button(
         text="📌 Одно сообщение на день" if p.mode == "day" else "🔔 Новое сообщение каждый раз", callback_data=s(SetAction.MODE)
@@ -540,7 +541,7 @@ def news_settings_kb(p: NewsPrefs) -> InlineKeyboardMarkup:
     builder.button(text="📚 Источники", callback_data=SetCb(sec=SetSection.FEEDS))
     builder.button(text="⬅️ Настройки", callback_data=SetCb(sec=SetSection.ROOT))
     builder.button(text="🗞 К новостям", callback_data=_menu(MenuAction.NEWS))
-    builder.adjust(1, 2, 2, 1, 1, 1, 1, 1, 2)
+    builder.adjust(1, 2, 2, 1, 1, 1, 1, 1, 1, 2)
     return builder.as_markup()
 
 

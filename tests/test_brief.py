@@ -110,7 +110,7 @@ def test_retell_retries_when_model_answers_in_english_and_uses_news_model():
             picked = [Candidate(NewsItem("Original title", "https://x.test/1", NOW, "summary " * 30, "u1"), "f", "src")]
             asker = LangAsker([_answer("English title", "English summary"), _answer("Русский заголовок", "Русский пересказ.")])
             service = NewsService(None, db, asker)  # type: ignore[arg-type]
-            stories = await service.retell(picked, NewsPrefs(model="qwen3.5:4b", fetch_articles=False))
+            stories = await service.retell(picked, NewsPrefs(model="qwen3.5:4b", fetch_articles=False, light=False))
             assert stories[0].title == "Русский заголовок" and stories[0].retold
             assert len(asker.calls) == 2 and "ТОЛЬКО на русском" in asker.calls[1][0]
             assert asker.calls[0][1] == "qwen3.5:4b"  # своя модель новостей, а не модель чата

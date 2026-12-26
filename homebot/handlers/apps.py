@@ -91,8 +91,9 @@ async def _container_view(name: str, apps: Apps) -> tuple[str, InlineKeyboardMar
     assert apps.docker is not None
     containers = {c.name: c for c in await apps.docker.containers()}
     container = containers.get(name)
-    if container is None:
-        return render_app_error(_TITLES[App.DOCKER], f"контейнер {name} не найден"), kb.app_refresh_kb(App.DOCKER)
+    if container is None:  # кнопка из старого сообщения, а контейнер уже удалили — показываем то, что есть
+        rest = list(containers.values())
+        return render_docker(rest), kb.docker_kb(rest)
     try:
         logs, error = await apps.docker.logs(name, tail=25), None
     except AppError as exc:

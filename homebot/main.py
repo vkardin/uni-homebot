@@ -36,7 +36,7 @@ from homebot.jobs.ssh_watch import SshWatchJob
 from homebot.jobs.weather_watch import WeatherAlertsJob
 from homebot.logging_setup import setup_logging
 from homebot.owner_claim import wait_owner
-from homebot.services import connect, modules, overrides, owner
+from homebot.services import connect, modules, overrides, owner, presence
 from homebot.services.access import AccessService
 from homebot.services.apps import Apps, build_apps
 from homebot.services.article_translate import LibreTranslator
@@ -317,6 +317,10 @@ def _register_jobs(
         )
 
     if apps.sites is not None:
+
+        async def sites_removed() -> bool:
+            return bool(await presence.removed(apps, settings, ["sites"]))
+
         sites_job = SitesWatchJob(
             bot=bot,
             admin_id=admin,
@@ -325,6 +329,7 @@ def _register_jobs(
             interval=settings.sites_interval_sec,
             currency=settings.sites_currency,
             markup=sites_alert_kb,
+            is_removed=sites_removed,
         )
         tasks.register(
             "sites",
@@ -520,6 +525,7 @@ async def _main() -> int:
         updates = UpdatesService()
         apps = build_apps(http, settings)
         modules.apply(apps, modules.off(store))  # 🧱 выключенные плитки
+        await presence.drop_removed(apps, settings)  # убранные с сервера приложения не опрашиваем
         prefs = Prefs(store, settings)
         inbox = Inbox(settings.state_dir)
         bot.session.middleware(InboxMiddleware(inbox, settings.admin_id))  # 🔔 копия фоновых уведомлений для панели

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import Bot
@@ -33,6 +33,7 @@ class SitesWatchJob:
         interval: int = 300,
         currency: str = "₴",
         markup: Callable[[Site], Any] | None = None,
+        is_removed: Callable[[], Awaitable[bool]] | None = None,
     ) -> None:
         self._bot = bot
         self._admin_id = admin_id
@@ -41,6 +42,8 @@ class SitesWatchJob:
         self._interval = interval
         self._currency = currency
         self._markup = markup
+        self._is_removed = is_removed
+        self._reported = False  # о сбое сообщили — значит, сообщим и о возвращении
         self._failures = 0
         self._error_ticks: dict[str, str] = {}  # uuid → текст ошибки, замеченной в прошлый опрос
 
@@ -64,10 +67,14 @@ class SitesWatchJob:
             self._failures += 1
             log.warning("Sites: %s", exc)
             if self._failures == ERROR_AFTER:
-                await self._send(f"⚠️ changedetection не отвечает уже {ERROR_AFTER} опросов подряд: {exc}", None)
+                if self._is_removed is not None and await self._is_removed():
+                    log.info("Sites: changedetection is removed from the server, staying silent")
+                    return 0
+                self._reported = await self._send(f"⚠️ changedetection не отвечает уже {ERROR_AFTER} опросов подряд: {exc}", None)
             return 0
-        if self._failures >= ERROR_AFTER:
+        if self._reported:
             await self._send("✅ changedetection снова отвечает", None)
+            self._reported = False
         self._failures = 0
 
         saved = self._store.get(STATE_KEY)
