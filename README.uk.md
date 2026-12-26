@@ -21,14 +21,13 @@
 
 ## Встановлення
 
-Завантажте архів з [останнього релізу](https://github.com/vkardin/uni-homebot/releases/latest) на сервер і виконайте:
+Виконайте на сервері:
 
 ```bash
-tar xzf homebot-*.tar.gz
-sudo bash homebot/deploy/install.sh
+curl -fsSL https://raw.githubusercontent.com/vkardin/uni-homebot/main/deploy/get.sh | sudo bash
 ```
 
-Скрипт запитає лише токен бота. Власником стане той, хто першим надішле боту `/start КОД`: код з’явиться в журналі сервера. Для Docker додайте `--docker`. Оновлення приходять просто з чату: надішліть боту архів релізу.
+Скрипт запитає лише токен бота. Власником стане той, хто першим надішле боту `/start КОД`: код з’явиться в журналі сервера. Для Docker розпакуйте [останній реліз](https://github.com/vkardin/uni-homebot/releases/latest) і запустіть `sudo bash homebot/deploy/install.sh --docker`. Оновлення: кнопка під повідомленням бота про нову версію або `sudo uni-update` на сервері.
 
 Щоб увімкнути українську, поставте `LANGUAGE=uk` в `.env` або виберіть її в налаштуваннях панелі. Перекладено меню, команди й головні екрани панелі, решта поки російською.
 

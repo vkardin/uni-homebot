@@ -160,6 +160,7 @@ install -d -o homebot -g homebot -m 0750 /var/lib/homebot/update
 install -m 0755 -o root -g root "$DEST/deploy/homebot_updater.py" /usr/local/sbin/homebot-updater
 install -m 0644 "$DEST/deploy/homebot-update.service" /etc/systemd/system/homebot-update.service
 install -m 0644 "$DEST/deploy/homebot-update.path" /etc/systemd/system/homebot-update.path
+install -m 0755 -o root -g root "$DEST/deploy/get.sh" /usr/local/bin/uni-update
 systemctl daemon-reload
 systemctl enable --now homebot-update.path >/dev/null 2>&1 \
     && ok "обновлятор установлен: архивы .tar.gz можно присылать боту в чат" \

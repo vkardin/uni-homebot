@@ -12,7 +12,7 @@ esc = html.escape
 
 NOT_INSTALLED = (
     "⚠️ <b>Обновлятор не установлен.</b> Выполните один раз обычную установку "
-    "(<code>sudo bash homebot/deploy/update.sh --test</code>) — после неё архивы можно присылать в чат."
+    "(<code>sudo uni-update</code>) — после неё архивы можно присылать в чат."
 )
 NOT_ARCHIVE = "Это не архив обновления UNI. Нужен архив <code>homebot-X.Y.Z.tar.gz</code> (папка <code>homebot/</code> внутри)."
 
@@ -51,8 +51,8 @@ def render_archive(info: ArchiveInfo, current: str) -> str:
         lines += [
             "",
             f"🔧 Изменились или отличаются от ваших системные файлы (<code>{esc(shown)}</code>), "
-            "поэтому из чата её поставить нельзя. Установите обычным способом: "
-            "<code>sudo bash homebot/deploy/update.sh --test</code>.",
+            "поэтому из чата её поставить нельзя. Выполните на сервере: "
+            "<code>sudo uni-update</code>.",
         ]
     return "\n".join(lines)
 

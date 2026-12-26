@@ -207,4 +207,4 @@ def test_same_version_with_edited_service_is_not_called_an_update():
     info = ArchiveInfo("1.2.0", "a" * 64, 1000, 10, system_changed=("homebot.service",))
     same, newer = render_archive(info, "1.2.0"), render_archive(info, "1.1.0")
     assert "Ставить ничего не нужно" in same and "отличаются от релизных" in same and "В этой версии изменились" not in same
-    assert "от ваших системные файлы" in newer and "update.sh" in newer
+    assert "от ваших системные файлы" in newer and "sudo uni-update" in newer

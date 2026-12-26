@@ -792,7 +792,7 @@ async function viewGeneral(root) { root.append(await generalCard(["Общие", 
 async function viewLimits(root) { root.append(await generalCard(["Алерты"], true)); }
 async function viewVisible(root) { root.append(await modulesCard()); }
 async function viewAbout(root) {
-  root.append(card(null, row("Версия", null, h("b", {}, (await get("/api/me")).version)), h("div", { class: "dim small" }, "Обновление: команда /update в чате или кнопка в сообщении о новой версии.")),
+  root.append(card(null, row("Версия", null, h("b", {}, (await get("/api/me")).version)), h("div", { class: "dim small" }, "Обновление: кнопка в сообщении о новой версии, /update в чате или sudo uni-update на сервере.")),
     fold("Чем вы пользуетесь", () => get("/api/usage"), (items) => ({ sum: items.length ? items[0].label : "пока пусто", body: items.map((u) => row(u.label, null, h("b", {}, u.count))) })));
 }
 
