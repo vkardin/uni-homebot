@@ -66,6 +66,12 @@ id homebot &>/dev/null || { useradd --system --home "$DEST" --shell "$NOLOGIN" h
 mkdir -p "$DEST"
 command -v rsync &>/dev/null || pkg_install rsync || die "нужен rsync: $(pkg_hint rsync)"
 if [[ "$SRC" != "$DEST" ]]; then
+    # Версию, которую сейчас заменим, храним для кнопки «Откатить». Переустановка той же версии копию не трогает.
+    INSTALLED=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$DEST/homebot/__init__.py" 2>/dev/null || true)
+    if [[ -n "$INSTALLED" && "$INSTALLED" != "$VERSION" ]]; then
+        rsync -a --delete --delete-excluded --exclude '/.env' --exclude '/.venv/' --exclude '/data/' --exclude '__pycache__/' "$DEST/" "$DEST.prev/"
+        ok "версия $INSTALLED сохранена для отката"
+    fi
     rsync -a --delete \
         --exclude '.env' --exclude '.venv/' --exclude 'data/' \
         --exclude '__pycache__/' --exclude '.pytest_cache/' --exclude '.ruff_cache/' \

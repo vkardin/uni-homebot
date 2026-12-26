@@ -1,6 +1,6 @@
 [project]
 name = "homebot"
-version = "10.5.1"
+version = "10.5.2"
 description = "Telegram control panel for a home server (aiogram 3, psutil, Ollama)"
 requires-python = ">=3.11"
 

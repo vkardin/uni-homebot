@@ -199,6 +199,14 @@ def updater_installed() -> bool:
     return UPDATER_PATH.is_file()
 
 
+def rollback_version(current: str, prev_dir: Path = PREV_DIR) -> str | None:
+    """Версия для кнопки «Откатить». Давняя копия не годится: старый код не поймёт нынешние настройки и базу."""
+    previous = previous_version(prev_dir)
+    if previous is None or compare_versions(previous, current) >= 0:
+        return None
+    return previous if version_key(current)[0] - version_key(previous)[0] <= 1 else None
+
+
 def previous_version(prev_dir: Path = PREV_DIR) -> str | None:
     try:
         text = (prev_dir / "homebot" / "__init__.py").read_text(encoding="utf-8")

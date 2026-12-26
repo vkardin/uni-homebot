@@ -67,7 +67,10 @@ def render_started(version: str) -> str:
 
 
 def render_rollback_confirm(current: str, previous: str) -> str:
-    return f"↩️ Вернуть <b>v{esc(previous)}</b> вместо v{esc(current)}?\nБот перезапустится."
+    return (
+        f"↩️ Вернуть <b>v{esc(previous)}</b> вместо v{esc(current)}?\n"
+        "Бот перезапустится, а автообновление эту версию больше само не поставит."
+    )
 
 
 STALE = "Подтверждение устарело — пришлите архив заново."

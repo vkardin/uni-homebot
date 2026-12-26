@@ -53,7 +53,7 @@ def _card(info: selfupdate.ArchiveInfo, settings: Settings) -> tuple[str, object
 
 
 def _home(settings: Settings, store: StateStore) -> tuple[str, object]:
-    previous = selfupdate.previous_version()
+    previous = selfupdate.rollback_version(__version__)
     auto = None if auto_update.unavailable(settings) else auto_update.enabled(store)
     text = texts.render_update_home(__version__, ready=selfupdate.updater_installed(), previous=previous, auto=auto)
     return text, kb.update_kb(previous=previous, auto=auto)
@@ -207,8 +207,8 @@ async def cb_go(call: CallbackQuery, callback_data: UpdateCb, bot: Bot, settings
 
 
 @router.callback_query(UpdateCb.filter(F.action == UpdateAction.ROLLBACK))
-async def cb_rollback(call: CallbackQuery, callback_data: UpdateCb, bot: Bot, settings: Settings) -> None:
-    previous = selfupdate.previous_version()
+async def cb_rollback(call: CallbackQuery, callback_data: UpdateCb, bot: Bot, settings: Settings, store: StateStore) -> None:
+    previous = selfupdate.rollback_version(__version__)
     if previous is None or not selfupdate.updater_installed():
         await call.answer("Прежней версии нет", show_alert=True)
         return
@@ -222,6 +222,7 @@ async def cb_rollback(call: CallbackQuery, callback_data: UpdateCb, bot: Bot, se
     if selfupdate.request_pending(settings.state_dir):
         await call.answer("Обновление уже запущено", show_alert=True)
         return
+    await store.set(auto_update.KEY_TRIED, __version__)  # иначе ночью автообновление вернёт то, от чего ушли
     selfupdate.write_request(settings.state_dir, "rollback")
     await call.answer("Откатываю")
     await edit_or_send(call, f"⏳ <b>Возвращаю v{texts.esc(previous)}…</b>\nБот перезапустится и напишет о результате.")

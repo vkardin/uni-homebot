@@ -85,7 +85,7 @@ async def _container() -> Check:
 async def _selfupdate() -> Check:
     if not selfupdate.updater_installed():
         return Check(WARN, "Обновление из чата", "обновлятор не установлен — выполните обычную установку (update.sh) один раз")
-    previous = selfupdate.previous_version()
+    previous = selfupdate.rollback_version(__version__)
     return Check(OK, "Обновление из чата", "готово" + (f" · для отката есть v{previous}" if previous else ""))
 
 

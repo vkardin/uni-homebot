@@ -165,3 +165,32 @@ def test_first_prune_does_not_depend_on_uptime(tmp_path, monkeypatch):
         moment = datetime(2020, 1, 31, tzinfo=UTC)
         asyncio.run(news.NewsService(None, Db(), None)._maybe_prune(moment))  # type: ignore[arg-type]
     assert cutoffs == [int(datetime(2020, 1, 1, tzinfo=UTC).timestamp())] * 2
+
+
+def test_rollback_offers_only_the_recent_version(tmp_path):
+    (tmp_path / "homebot").mkdir()
+
+    def offered(previous, current="10.5.2"):
+        (tmp_path / "homebot" / "__init__.py").write_text(f'__version__ = "{previous}"\n')
+        return selfupdate.rollback_version(current, tmp_path)
+
+    assert offered("10.5.1") == "10.5.1" and offered("9.3.0") == "9.3.0"
+    assert offered("2.0.0") is None  # забытая копия
+    assert offered("10.5.2") is None and offered("10.6.0") is None  # уже откатились
+    assert selfupdate.rollback_version("10.5.2", tmp_path / "none") is None
+
+
+def test_rollback_stops_auto_update_from_returning(world, monkeypatch):
+    from homebot import __version__
+    from homebot.handlers import update
+
+    async def nothing(*args, **kw):
+        return None
+
+    monkeypatch.setattr(selfupdate, "rollback_version", lambda current: "10.5.1")
+    monkeypatch.setattr(update, "edit_or_send", nothing)
+    monkeypatch.setattr(update, "_spawn_watchdog", lambda *a: None)
+    call = SimpleNamespace(answer=nothing)
+    data = SimpleNamespace(go=1, ts=int(time.time()))
+    asyncio.run(update.cb_rollback(call, data, world.bot, world.settings, world.store))
+    assert world.store[auto_update.KEY_TRIED] == __version__ and selfupdate.request_pending(world.settings.state_dir)
