@@ -991,8 +991,11 @@ def sites_alert_kb(site: Site) -> InlineKeyboardMarkup:
 
 
 # ------------------------------------------------------------------ ⬆️ обновление
-def update_kb(*, previous: str | None) -> InlineKeyboardMarkup:
+def update_kb(*, previous: str | None, auto: bool | None = None) -> InlineKeyboardMarkup:
+    """auto: включено ли автообновление; None — здесь оно не работает."""
     builder = InlineKeyboardBuilder()
+    if auto is not None:
+        builder.button(text=f"{_on(auto)} Обновляться самому", callback_data=UpdateCb(action=UpdateAction.AUTO, go=0 if auto else 1))
     if previous:
         builder.button(text=f"↩️ Откатить на v{previous}", callback_data=UpdateCb(action=UpdateAction.ROLLBACK))
     builder.button(text="⬅️ Настройки", callback_data=SetCb(sec=SetSection.ROOT))

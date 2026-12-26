@@ -1208,6 +1208,26 @@ async def plugins_post(request: web.Request) -> Any:
     return {**_plugins_state(), "restart": True}
 
 
+# ======================================================================= 🔄 автообновление
+@routes.get("/api/update")
+async def update_get(request: web.Request) -> Any:
+    from homebot.services import auto_update
+
+    c = _ctx(request)
+    return {"version": __version__, "auto": auto_update.enabled(c.store), "unavailable": auto_update.unavailable(c.settings)}
+
+
+@routes.post("/api/update")
+async def update_post(request: web.Request) -> Any:
+    from homebot.services import auto_update
+
+    c = _ctx(request)
+    if reason := auto_update.unavailable(c.settings):
+        raise ApiError(reason)
+    await auto_update.set_enabled(c.store, bool((await _json(request)).get("auto")))
+    return await update_get(request)
+
+
 # ======================================================================= 🧭 начало работы
 def _setup_state(c: Ctx) -> dict[str, Any]:
     from homebot.services import setup

@@ -397,10 +397,21 @@ def _register_jobs(
         from homebot.jobs.release_watch import ReleaseWatchJob
 
         watch = ReleaseWatchJob(
-            bot=bot, admin_id=admin, store=store, http=http, repo=settings.update_repo, channel=settings.update_channel
+            bot=bot,
+            admin_id=admin,
+            store=store,
+            http=http,
+            repo=settings.update_repo,
+            channel=settings.update_channel,
+            settings=settings,
+            db=db,
         )
         tasks.register(
-            "releases", "Новые версии", "🆕 Раз в сутки проверяет релизы UNI на GitHub", watch.run, default_enabled=True
+            "releases",
+            "Новые версии",
+            "🆕 Проверяет релизы UNI на GitHub. Ставить их самому: Настройки → Обновление",
+            watch.run,
+            default_enabled=True,
         )  # расписание и кнопки — в ⚙️ Настройки → Бэкап
     if settings.kernel_watch_enabled:
         kernel_job = KernelWatchJob(bot=bot, admin_id=admin, store=store)

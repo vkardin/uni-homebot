@@ -13,8 +13,7 @@ from aiogram.types import CallbackQuery, Message
 
 from homebot import __version__
 from homebot.config import Settings
-from homebot.services import backup as backup_svc
-from homebot.services import releases, selfupdate, signing
+from homebot.services import auto_update, releases, selfupdate, signing
 from homebot.services.db import Database
 from homebot.services.power import is_fresh
 from homebot.services.state import StateStore
@@ -53,22 +52,35 @@ def _card(info: selfupdate.ArchiveInfo, settings: Settings) -> tuple[str, object
     return text, markup
 
 
-def _home() -> tuple[str, object]:
+def _home(settings: Settings, store: StateStore) -> tuple[str, object]:
     previous = selfupdate.previous_version()
-    text = texts.render_update_home(__version__, ready=selfupdate.updater_installed(), previous=previous)
-    return text, kb.update_kb(previous=previous)
+    auto = None if auto_update.unavailable(settings) else auto_update.enabled(store)
+    text = texts.render_update_home(__version__, ready=selfupdate.updater_installed(), previous=previous, auto=auto)
+    return text, kb.update_kb(previous=previous, auto=auto)
 
 
 @router.message(Command("update"))
-async def cmd_update(message: Message) -> None:
-    text, markup = _home()
+async def cmd_update(message: Message, settings: Settings, store: StateStore) -> None:
+    text, markup = _home(settings, store)
     await message.answer(text, reply_markup=markup)  # type: ignore[arg-type]
 
 
 @router.callback_query(UpdateCb.filter(F.action == UpdateAction.INFO))
-async def cb_info(call: CallbackQuery) -> None:
+async def cb_info(call: CallbackQuery, settings: Settings, store: StateStore) -> None:
     await call.answer()
-    text, markup = _home()
+    text, markup = _home(settings, store)
+    await edit_or_send(call, text, markup)  # type: ignore[arg-type]
+
+
+@router.callback_query(UpdateCb.filter(F.action == UpdateAction.AUTO))
+async def cb_auto(call: CallbackQuery, callback_data: UpdateCb, settings: Settings, store: StateStore) -> None:
+    """🔄 Включить или выключить автообновление."""
+    if reason := auto_update.unavailable(settings):
+        await call.answer(f"Не получится: {reason}"[:200], show_alert=True)
+        return
+    await auto_update.set_enabled(store, bool(callback_data.go))
+    await call.answer("Включено: новые версии поставлю ночью" if callback_data.go else "Выключено")
+    text, markup = _home(settings, store)
     await edit_or_send(call, text, markup)  # type: ignore[arg-type]
 
 
@@ -132,13 +144,7 @@ async def cb_fetch(call: CallbackQuery, callback_data: UpdateCb, settings: Setti
         rel = found.get(callback_data.sig)
         if rel is None:
             raise ValueError("релиз не найден")
-        target = selfupdate.archive_path(settings.state_dir)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        signing.sig_path(target).unlink(missing_ok=True)
-        await releases.download(http, rel.url, target)
-        if rel.sig_url:
-            await releases.download(http, rel.sig_url, signing.sig_path(target))
-        info = await asyncio.to_thread(selfupdate.inspect_archive, target)
+        info = await auto_update.fetch_archive(http, rel, settings)
     except (aiohttp.ClientError, TimeoutError, ValueError, OSError, selfupdate.ArchiveError) as exc:
         await edit_or_send(call, f"❌ Не получилось скачать: {texts.esc(str(exc))}")
         return
@@ -164,14 +170,6 @@ def _spawn_watchdog(bot: Bot, settings: Settings) -> None:
     task = asyncio.create_task(_watchdog(bot, settings))
     _watchdogs.add(task)
     task.add_done_callback(_watchdogs.discard)
-
-
-async def _backup_before_update(settings: Settings, store: StateStore, db: Database) -> None:
-    """💾 Копия базы и состояния перед обновлением; не получилось — обновление всё равно идёт (откат кода есть)."""
-    try:
-        await backup_svc.run_backup(settings.state_dir, db, store, keep=settings.backup_keep + 1, extra=[], tz=settings.tz)
-    except backup_svc.BackupError as exc:
-        log.warning("Backup before update failed: %s", exc)
 
 
 @router.callback_query(UpdateCb.filter(F.action == UpdateAction.GO))
@@ -202,8 +200,7 @@ async def cb_go(call: CallbackQuery, callback_data: UpdateCb, bot: Bot, settings
     if selfupdate.request_pending(settings.state_dir):
         await call.answer("Обновление уже запущено", show_alert=True)
         return
-    await _backup_before_update(settings, store, db)
-    selfupdate.write_request(settings.state_dir, "install", info)
+    await auto_update.start_install(settings, store, db, info)
     await call.answer("Запускаю")
     await edit_or_send(call, texts.render_started(info.version))
     _spawn_watchdog(bot, settings)

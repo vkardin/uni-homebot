@@ -13,10 +13,10 @@
 **UNI** shows and runs your home server right in Telegram: apps, monitoring, news and repairs, in the chat and in a Mini App. Like Homarr, but inside Telegram, and everyone has their own bot on their own server.
 
 <p align="center">
+<img src="docs/assets/screen-home.webp" width="23%" alt="Home">
+<img src="docs/assets/screen-sections.webp" width="23%" alt="Sections">
 <img src="docs/assets/screen-server.webp" width="23%" alt="Server">
-<img src="docs/assets/screen-news.webp" width="23%" alt="News">
-<img src="docs/assets/screen-money.webp" width="23%" alt="Money">
-<img src="docs/assets/screen-more.webp" width="23%" alt="More">
+<img src="docs/assets/screen-settings.webp" width="23%" alt="Settings">
 </p>
 
 ## Install

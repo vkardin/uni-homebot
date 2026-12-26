@@ -17,10 +17,12 @@ NOT_INSTALLED = (
 NOT_ARCHIVE = "Это не архив обновления UNI. Нужен архив <code>homebot-X.Y.Z.tar.gz</code> (папка <code>homebot/</code> внутри)."
 
 
-def render_update_home(version: str, *, ready: bool, previous: str | None) -> str:
+def render_update_home(version: str, *, ready: bool, previous: str | None, auto: bool | None = None) -> str:
     lines = ["⬆️ <b>Обновление</b>", DIV, f"Сейчас: <b>v{esc(version)}</b>"]
     if previous:
         lines.append(f"Прежняя (для отката): v{esc(previous)}")
+    if auto is not None:
+        lines.append("Автообновление: " + ("<b>включено</b>, ставлю новые версии ночью" if auto else "выключено"))
     lines.append("")
     if ready:
         lines += [

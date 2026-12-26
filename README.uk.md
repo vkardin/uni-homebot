@@ -13,10 +13,10 @@
 **UNI** показує й веде ваш домашній сервер просто в Telegram: застосунки, моніторинг, новини та ремонт, у чаті й у мінізастосунку. У кожного свій бот на своєму сервері.
 
 <p align="center">
+<img src="docs/assets/screen-home.webp" width="23%" alt="Головна">
+<img src="docs/assets/screen-sections.webp" width="23%" alt="Розділи">
 <img src="docs/assets/screen-server.webp" width="23%" alt="Сервер">
-<img src="docs/assets/screen-news.webp" width="23%" alt="Новини">
-<img src="docs/assets/screen-money.webp" width="23%" alt="Гроші">
-<img src="docs/assets/screen-more.webp" width="23%" alt="Ще">
+<img src="docs/assets/screen-settings.webp" width="23%" alt="Налаштування">
 </p>
 
 ## Встановлення
