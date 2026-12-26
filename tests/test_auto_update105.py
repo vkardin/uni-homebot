@@ -145,3 +145,23 @@ def test_start_install_writes_the_request(tmp_path, monkeypatch):
     settings = SimpleNamespace(state_dir=tmp_path, backup_keep=3, tz=ZoneInfo("UTC"))
     asyncio.run(auto_update.start_install(settings, Store(), None, ArchiveInfo("99.0.0", "b" * 64, 1, 1)))
     assert selfupdate.request_pending(tmp_path)  # копия не вышла, но обновление идёт
+
+
+def test_first_prune_does_not_depend_on_uptime(tmp_path, monkeypatch):
+    """На сервере, который работает дольше суток, первая чистка новостей съедала только что записанное."""
+    from datetime import UTC, datetime
+
+    from homebot.services import news
+
+    cutoffs = []
+
+    class Db:
+        async def prune_news(self, before):
+            cutoffs.append(before)
+            return 0
+
+    for uptime in (5.0, 9 * 86400.0):
+        monkeypatch.setattr(news.time, "monotonic", lambda up=uptime: up)
+        moment = datetime(2020, 1, 31, tzinfo=UTC)
+        asyncio.run(news.NewsService(None, Db(), None)._maybe_prune(moment))  # type: ignore[arg-type]
+    assert cutoffs == [int(datetime(2020, 1, 1, tzinfo=UTC).timestamp())] * 2

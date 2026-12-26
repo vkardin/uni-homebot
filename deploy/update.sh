@@ -39,6 +39,26 @@ env_get() {  # значение ключа из .env без кавычек
     sed -n "s/^$1=//p" "$ENV_FILE" | tail -n1 | sed -e 's/^["'\'']//' -e 's/["'\'']$//'
 }
 
+run_tests() {  # $1 — каталог с кодом; тесты идут от имени homebot
+    "$DEST/.venv/bin/pip" install --quiet --disable-pip-version-check -r "$1/requirements.txt" pytest
+    (cd "$1" && sudo -u homebot env PYTHONDONTWRITEBYTECODE=1 "$DEST/.venv/bin/python" -m pytest -q -p no:cacheprovider)
+}
+
+# ---------------------------------------------------------------------------- 0
+# Обновление: сначала тесты новой версии в стороне, потом замена файлов. Не прошли — на сервере ничего не меняется.
+if [[ $RUN_TESTS -eq 1 && "$SRC" != "$DEST" && -x "$DEST/.venv/bin/python" ]] && id homebot &>/dev/null; then
+    step "Тесты версии $VERSION"
+    TRY=$(mktemp -d)
+    trap 'rm -rf "$TRY"' EXIT
+    chmod 755 "$TRY"
+    cp -r "$SRC/." "$TRY/"
+    chmod -R a+rX "$TRY"
+    run_tests "$TRY" || die "тесты не прошли. Файлы бота не тронуты, работает прежняя версия"
+    ok "тесты пройдены"
+    rm -rf "$TRY"
+    RUN_TESTS=0
+fi
+
 # ---------------------------------------------------------------------------- 1
 step "HomeBot $VERSION: код → $DEST"
 NOLOGIN=$(command -v nologin || echo /usr/sbin/nologin)
@@ -237,9 +257,7 @@ install -m 0644 "$DEST/deploy/homebot.service" /etc/systemd/system/homebot.servi
 systemctl daemon-reload
 
 if [[ $RUN_TESTS -eq 1 ]]; then
-    "$DEST/.venv/bin/pip" install --quiet --disable-pip-version-check pytest
-    (cd "$DEST" && sudo -u homebot "$DEST/.venv/bin/python" -m pytest -q -p no:cacheprovider) \
-        || die "тесты не прошли — служба НЕ перезапущена, работает прежняя версия"
+    run_tests "$DEST" || die "тесты не прошли — служба НЕ перезапущена, работает прежняя версия"
     ok "тесты пройдены"
 fi
 

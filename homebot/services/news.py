@@ -249,7 +249,7 @@ class NewsService:
         self._ollama = ollama
         # новости, о которых уже сообщила «слежка за темами», в часовую сводку второй раз не попадают
         self._lock = asyncio.Lock()  # кнопка «Свежие сейчас» и ежечасная рассылка не должны идти параллельно
-        self._last_prune = 0.0
+        self._last_prune = float("-inf")  # не 0: счётчик идёт от включения сервера, и первая чистка зависела бы от этого
 
     # --------------------------------------------------------------- загрузка
     async def _download(self, url: str) -> bytes:
@@ -472,7 +472,7 @@ class NewsService:
             picked = select(candidates, prefs.count, now=moment)
             stories = await self.retell(picked, prefs)
             await self._db.mark_news_seen(fresh, int(moment.timestamp()))
-            await self._maybe_prune()
+            await self._maybe_prune(moment)
         return NewsBatch(stories=stories, candidates=len(candidates), errors=errors)
 
     async def translate_title(self, title: str, model: str | None = None) -> str | None:
@@ -484,10 +484,10 @@ class NewsService:
     async def mark_sent(self, stories: Sequence[Story]) -> None:
         await self._db.mark_news_sent([(s.key, s.title, s.text) for s in stories], int(time.time()))
 
-    async def _maybe_prune(self) -> None:
+    async def _maybe_prune(self, moment: datetime) -> None:
         if time.monotonic() - self._last_prune < 86400:
             return
         self._last_prune = time.monotonic()
-        removed = await self._db.prune_news(int(time.time()) - _RETENTION_DAYS * 86400)
+        removed = await self._db.prune_news(int(moment.timestamp()) - _RETENTION_DAYS * 86400)
         if removed:
             log.info("Pruned %s old news records", removed)
